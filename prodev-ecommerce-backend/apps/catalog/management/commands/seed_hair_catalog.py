@@ -171,23 +171,31 @@ class Command(BaseCommand):
                 'image_url': 'https://images.unsplash.com/photo-1526947425960-945c6e72858f?auto=format&fit=crop&w=800&q=80',
             },
         ]
-
+        
+        product_fields = {f.name for f in Product._meta.get_fields()}
         created_count = 0
+
         for item in products_data:
             category = category_map[item['category']]
+            defaults = {
+                'category': category,
+                'description': item['description'],
+                'price': item['price'],
+                'stock_quantity': item['stock_quantity'],
+            }
+            if 'image_url' in product_fields:
+                defaults['image_url'] = item['image_url']
+            elif 'image' in product_fields:
+                defaults['image'] = item['image_url']
+
             product, created = Product.objects.get_or_create(
                 name=item['name'],
-                defaults={
-                    'category': category,
-                    'description': item['description'],
-                    'price': item['price'],
-                    'stock_quantity': item['stock_quantity'],
-                    'image_url': item['image_url'],
-                },
+                defaults=defaults,
             )
             if created:
                 created_count += 1
-                self.stdout.write(f'[Created] Product: {product.name} (${product.price})')
+                self.stdout.write(
+                    f'[Created] Product: {product.name} (${product.price})')
             else:
                 self.stdout.write(f'[Exists]  Product: {product.name}')
 

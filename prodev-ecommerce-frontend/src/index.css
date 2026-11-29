@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color: #15181E;
+    background-color: #F6F5F0;
+  }
+
+  body {
+    @apply bg-cream text-ink antialiased;
+    font-size: 15px;
+    font-weight: 500;
+  }
+}
+
+@layer components {
+  .text-display {
+    @apply text-[34px] font-extrabold leading-tight tracking-tight text-ink;
+  }
+
+  .text-title {
+    @apply text-[17px] font-bold leading-snug text-ink;
+  }
+
+  .text-caption {
+    @apply text-[13px] font-medium leading-normal;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-xl bg-moss px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-moss-dark focus:outline-none focus:ring-2 focus:ring-moss focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+}

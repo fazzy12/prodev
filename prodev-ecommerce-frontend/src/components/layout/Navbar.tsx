@@ -7,8 +7,6 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   ChevronDown,
-  // Instagram,
-  // Youtube,
   Share2,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../store';
@@ -47,7 +45,6 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
   const [searchInput, setSearchInput] = useState(filters.search);
   const [promoIndex, setPromoIndex] = useState(0);
 
-  // Sync local search box if Redux filters are cleared
   useEffect(() => {
     setSearchInput(filters.search);
   }, [filters.search]);
@@ -89,9 +86,9 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
 
   return (
     <header className="sticky top-0 z-30 bg-white">
-      {/* TIER 1: Top Utility Bar */}
+      {/* TIER 1: Top Utility Bar (90% width) */}
       <div className="hidden border-b border-ink/10 bg-white text-[12px] font-medium text-ink/65 lg:block">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-2">
+        <div className="mx-auto flex w-[90%] items-center justify-between py-2">
           {/* Left: Region, Currency & Concierge */}
           <div className="flex items-center divide-x divide-ink/15">
             <span className="inline-flex items-center gap-1.5 pr-3.5 text-ink/80">
@@ -104,7 +101,8 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
               <ChevronDown className="h-3 w-3 text-ink/50" />
             </span>
             <span className="pl-3.5">
-              Need Help? Stylist Line: <strong className="font-semibold text-ink">+234 (0) 800 589 6677</strong>
+              Need Help? Stylist Line:{' '}
+              <strong className="font-semibold text-ink">+234 (0) 800 589 6677</strong>
             </span>
           </div>
 
@@ -138,14 +136,22 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
               Hair Care Guide
             </button>
 
-           <div className="flex items-center gap-3 border-l border-ink/15 pl-4 text-ink/75">
+            <div className="flex items-center gap-3 border-l border-ink/15 pl-4 text-ink/75">
               <a
                 href="#instagram"
                 onClick={(e) => e.preventDefault()}
                 aria-label="Instagram"
                 className="hover:text-moss"
               >
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg
+                  className="h-3.5 w-3.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
                   <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
                   <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
                   <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
@@ -157,7 +163,15 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
                 aria-label="YouTube"
                 className="hover:text-moss"
               >
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg
+                  className="h-3.5 w-3.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
                   <path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17" />
                   <path d="m10 15 5-3-5-3z" />
                 </svg>
@@ -175,32 +189,34 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
         </div>
       </div>
 
-      {/* TIER 2: Main Editorial Navigation Bar */}
+      {/* TIER 2: Main Navigation Bar (90% width: Logo Left | Menus Middle | Search + Icons Right) */}
       <div className="border-b border-ink/10 bg-white">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          {/* Left: Bold Brand Wordmark */}
-          <Link
-            to="/"
-            onClick={handleBrandReset}
-            className="flex flex-col leading-none"
-          >
-            <span className="text-2xl font-extrabold tracking-tighter text-moss">
-              Nature&apos;s Wig Shop
-            </span>
-            {/* <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-moss">
-              Nature&apos;s Wig Shop
-            </span> */}
-          </Link>
+        <div className="mx-auto flex w-[90%] flex-wrap items-center justify-between gap-4 py-4 lg:grid lg:grid-cols-12">
+          {/* LEFT: Bold Brand Wordmark */}
+          <div className="lg:col-span-3">
+            <Link
+              to="/"
+              onClick={handleBrandReset}
+              className="inline-flex flex-col leading-none"
+            >
+              <span className="text-2xl font-extrabold tracking-tighter text-moss">
+                Nature&apos;s Wig Shop
+              </span>
+              {/* <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-moss">
+                
+              </span> */}
+            </Link>
+          </div>
 
-          {/* Center: Uppercase Category Navigation with Floating Badges */}
+          {/* MIDDLE: Centered Uppercase Category Menus with Floating Badges */}
           <nav
             aria-label="Primary hair categories"
-            className="hidden items-center gap-6 xl:flex"
+            className="hidden items-center justify-center gap-6 lg:col-span-6 lg:flex"
           >
             <button
               type="button"
               onClick={() => handleCategoryClick('')}
-              className={`relative text-[12px] font-extrabold uppercase tracking-wider transition-colors ${
+              className={`relative whitespace-nowrap text-[12px] font-extrabold uppercase tracking-wider transition-colors ${
                 filters.category === ''
                   ? 'text-moss'
                   : 'text-ink hover:text-moss'
@@ -223,7 +239,7 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
                   key={cat.id}
                   type="button"
                   onClick={() => handleCategoryClick(cat.slug)}
-                  className={`relative text-[12px] font-extrabold uppercase tracking-wider transition-colors ${
+                  className={`relative whitespace-nowrap text-[12px] font-extrabold uppercase tracking-wider transition-colors ${
                     isSelected ? 'text-moss' : 'text-ink hover:text-moss'
                   }`}
                 >
@@ -245,20 +261,20 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
                 dispatch(setFilters({ in_stock: true, ordering: 'price' }));
                 navigate('/');
               }}
-              className="text-[12px] font-extrabold uppercase tracking-wider text-moss transition-colors hover:text-moss-dark"
+              className="whitespace-nowrap text-[12px] font-extrabold uppercase tracking-wider text-moss transition-colors hover:text-moss-dark"
             >
               Shop Sale
             </button>
           </nav>
 
-          {/* Right: Compact Rectangular Search Input + Icons */}
-          <div className="flex flex-1 items-center justify-end gap-3 sm:flex-initial">
-            <div className="relative w-full sm:w-64 lg:w-72">
+          {/* RIGHT: Search Input + User Icon + Cart/Bag Icon */}
+          <div className="flex flex-1 items-center justify-end gap-3 sm:flex-initial lg:col-span-3">
+            <div className="relative w-full sm:w-56 xl:w-64">
               <input
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search wigs, bundles..."
+                placeholder="Search..."
                 aria-label="Search hair extensions"
                 className="w-full rounded-md border border-ink/20 bg-white py-2 pl-3.5 pr-9 text-[13px] font-medium text-ink placeholder:text-ink/45 focus:border-moss focus:outline-none focus:ring-1 focus:ring-moss"
               />
@@ -272,22 +288,22 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
                   <X className="h-4 w-4" />
                 </button>
               ) : (
-                <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/70" />
+                <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/75" />
               )}
             </div>
 
             <Link
               to="/"
               onClick={handleBrandReset}
-              aria-label="Account"
-              className="hidden rounded-full p-2 text-ink transition-colors hover:bg-mint hover:text-moss-dark sm:inline-flex"
+              aria-label="User account"
+              className="inline-flex rounded-full p-2 text-ink transition-colors hover:bg-mint hover:text-moss-dark"
             >
               <User className="h-5 w-5 stroke-[1.75]" />
             </Link>
 
             <Link
               to="/"
-              aria-label="Catalog items"
+              aria-label="Shopping bag"
               className="relative inline-flex rounded-full p-2 text-ink transition-colors hover:bg-mint hover:text-moss-dark"
             >
               <ShoppingBag className="h-5 w-5 stroke-[1.75]" />
@@ -313,7 +329,7 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
 
       {/* TIER 3: Rotating Promo Ticker Bar */}
       <div className="border-b border-ink/10 bg-cream px-4 py-2.5 text-center">
-        <div className="mx-auto flex max-w-4xl flex-col items-center justify-center">
+        <div className="mx-auto flex w-[90%] flex-col items-center justify-center">
           <p className="text-[13px] font-semibold text-ink">
             {activePromo.text}
           </p>

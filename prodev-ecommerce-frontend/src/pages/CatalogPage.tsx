@@ -98,8 +98,9 @@ const CatalogPage: React.FC = () => {
       <Navbar onOpenMobileFilters={() => setMobileFiltersOpen(true)} />
 
       {/* Editorial Hero Banner */}
-      <section className="mx-auto max-w-[1400px] px-4 pt-6 sm:px-6">
-        <div className="relative h-[420px] w-full overflow-hidden rounded-card bg-ink sm:h-[500px]">
+      {/* 90% Width Editorial Hero Banner */}
+      <section className="mx-auto w-[90%] pt-6">
+        <div className="relative h-[500px] w-full overflow-hidden rounded-card bg-ink sm:h-[600px]">
           {/* Background Campaign Image */}
           <img
             src={currentHero.image}
@@ -150,10 +151,7 @@ const CatalogPage: React.FC = () => {
       </section>
 
       {/* Main Catalog Layout */}
-      <main
-        ref={catalogTopRef}
-        className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6"
-      >
+    <main ref={catalogTopRef} className="mx-auto w-[90%] py-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           {/* Desktop Sidebar */}
           <div className="hidden md:col-span-4 md:block lg:col-span-3">

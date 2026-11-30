@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import axiosClient, { extractApiError } from '../../api/axiosClient';
-import { Category, PaginatedResponse } from '../../types/product';
+import type { Category, PaginatedResponse } from '../../types/product';
 
 interface CategoriesState {
   items: Category[];

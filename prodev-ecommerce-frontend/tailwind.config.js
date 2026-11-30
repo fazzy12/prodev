@@ -19,6 +19,7 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        script: ['Caveat', 'cursive'],
       },
       borderRadius: {
         card: '16px',

@@ -11,6 +11,27 @@ import ProductSkeleton from '../components/catalog/ProductSkeleton';
 import Pagination from '../components/catalog/Pagination';
 import ErrorBanner from '../components/common/ErrorBanner';
 
+const HERO_SLIDES = [
+  {
+    tabLabel: "Nature's Crown",
+    eyebrow: "NATURE'S WIG SHOP · 100% UNPROCESSED VIRGIN HAIR",
+    line1: 'ELEVATE YOUR',
+    line2: 'CROWN',
+    accent: 'Naturally',
+    image:
+      'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=1600&q=85',
+  },
+  {
+    tabLabel: 'HD Lace Collection',
+    eyebrow: 'UNDETECTABLE 13X4 & 13X6 MELT-READY LACE',
+    line1: 'EFFORTLESS',
+    line2: 'GLUELESS',
+    accent: 'Luxury',
+    image:
+      'https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&w=1600&q=85',
+  },
+];
+
 const CatalogPage: React.FC = () => {
   const dispatch = useAppDispatch();
   const {
@@ -25,6 +46,8 @@ const CatalogPage: React.FC = () => {
   } = useAppSelector((state) => state.products);
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [heroSlide, setHeroSlide] = useState(0);
+
   const catalogTopRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -68,35 +91,73 @@ const CatalogPage: React.FC = () => {
     catalogTopRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const currentHero = HERO_SLIDES[heroSlide];
+
   return (
     <div className="min-h-screen bg-cream text-ink">
       <Navbar onOpenMobileFilters={() => setMobileFiltersOpen(true)} />
 
-      {/* Hero Banner */}
-      <section className="border-b border-ink/10 bg-moss text-white">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <span className="inline-block rounded-pill bg-moss-dark px-3.5 py-1 text-caption font-semibold text-sun">
-            100% Single-Donor Raw &amp; Virgin Extensions
-          </span>
-          <h1 className="mt-3 text-[34px] font-extrabold leading-tight tracking-tight text-white">
-            Luxury Hair Extensions, Effortlessly Matched
-          </h1>
-          <p className="mt-2 max-w-2xl text-[15px] text-mint">
-            Browse HD lace front wigs, raw Burmese &amp; Vietnamese bundles, melt-ready
-            frontals, and seamless clip-ins by length, texture, and budget.
-          </p>
+      {/* Editorial Hero Banner */}
+      <section className="mx-auto max-w-[1400px] px-4 pt-6 sm:px-6">
+        <div className="relative h-[420px] w-full overflow-hidden rounded-card bg-ink sm:h-[500px]">
+          {/* Background Campaign Image */}
+          <img
+            src={currentHero.image}
+            alt="Luxe Moss Hair Nature's Wig Shop"
+            className="h-full w-full object-cover object-center opacity-80 transition-all duration-500"
+          />
+
+          {/* Organic Moss & Ink Gradient Overlay */}
+          <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-moss-dark/40 to-ink/35" />
+
+          {/* Center Stacked Editorial Typography */}
+          <div className="absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.25em] text-mint sm:text-[13px]">
+              {currentHero.eyebrow}
+            </span>
+
+            <h1 className="mt-3 text-4xl font-extrabold uppercase leading-[0.95] tracking-tight text-white sm:text-6xl lg:text-7xl">
+              {currentHero.line1}
+              <span className="block">{currentHero.line2}</span>
+            </h1>
+
+            <span className="-mt-3 font-script text-5xl font-bold text-coral drop-shadow sm:-mt-5 sm:text-7xl">
+              {currentHero.accent}
+            </span>
+          </div>
+
+          {/* Bottom Interactive Slide Tabs */}
+          <div className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-6">
+            {HERO_SLIDES.map((slide, idx) => {
+              const active = heroSlide === idx;
+              return (
+                <button
+                  key={slide.tabLabel}
+                  type="button"
+                  onClick={() => setHeroSlide(idx)}
+                  className={`border-b-2 pb-1.5 text-[13px] font-bold tracking-wide transition-colors ${
+                    active
+                      ? 'border-white text-white'
+                      : 'border-white/35 text-white/65 hover:text-white'
+                  }`}
+                >
+                  {slide.tabLabel}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
       {/* Main Catalog Layout */}
       <main
         ref={catalogTopRef}
-        className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"
+        className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6"
       >
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           {/* Desktop Sidebar */}
           <div className="hidden md:col-span-4 md:block lg:col-span-3">
-            <div className="sticky top-24">
+            <div className="sticky top-28">
               <FilterSidebar />
             </div>
           </div>

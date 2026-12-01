@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { setCartOpen } from "../../store/slices/cartSlice";
 import {
   Search,
   X,
@@ -40,7 +41,10 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
   const location = useLocation();
 
   const categories = useAppSelector((state) => state.categories.items);
-  const { filters, count } = useAppSelector((state) => state.products);
+  const filters = useAppSelector((state) => state.products.filters);
+  const bagCount = useAppSelector((state) =>
+    state.cart.items.reduce((sum, item) => sum + item.quantity, 0),
+  );
 
   const [searchInput, setSearchInput] = useState(filters.search);
   const [promoIndex, setPromoIndex] = useState(0);
@@ -301,16 +305,17 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
               <User className="h-5 w-5 stroke-[1.75]" />
             </Link>
 
-            <Link
-              to="/"
-              aria-label="Shopping bag"
-              className="relative inline-flex rounded-full p-2 text-ink transition-colors hover:bg-mint hover:text-moss-dark"
-            >
-              <ShoppingBag className="h-5 w-5 stroke-[1.75]" />
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-moss px-1 text-[10px] font-bold text-white">
-                {count}
-              </span>
-            </Link>
+              <button
+    type="button"
+    onClick={() => dispatch(setCartOpen(true))}
+    aria-label="Open shopping bag"
+    className="relative inline-flex rounded-full p-2 text-ink transition-colors hover:bg-mint hover:text-moss-dark"
+  >
+    <ShoppingBag className="h-5 w-5 stroke-[1.75]" />
+    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-moss px-1 text-[10px] font-bold text-white">
+      {bagCount}
+    </span>
+  </button>
 
             {onOpenMobileFilters && (
               <button

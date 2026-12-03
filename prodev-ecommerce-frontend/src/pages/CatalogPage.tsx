@@ -382,6 +382,186 @@ const CatalogPage: React.FC = () => {
           </div>
         </div>
       </main>
+      {/* Hair Texture & Length Guide + Social Proof Strip (90% Width) */}
+      <section
+        aria-label="Hair Texture and Length Guide"
+        className="mx-auto mt-10 w-[90%]"
+      >
+        <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+          <div>
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-moss">
+              First-Time Buyer&apos;s Crown Guide
+            </span>
+            <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+              Find Your Perfect Lace, Length &amp; Texture
+            </h2>
+          </div>
+          <p className="text-caption text-ink/65">
+            Not sure where to start? Tap any guide below to filter matching
+            units.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {/* Card 1: Choosing Your Lace (13x4 vs 13x6 HD) */}
+          <div className="flex flex-col justify-between rounded-card border border-ink/10 bg-white p-6 shadow-sm transition-all hover:border-moss/40 hover:shadow-md">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="rounded-pill bg-mint px-3 py-1 text-[11px] font-bold text-moss-dark">
+                  Lace Guide
+                </span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-ink/45">
+                  01 / Melt &amp; Parting
+                </span>
+              </div>
+
+              <h3 className="text-title mt-4">
+                Choosing Your Lace: 13x4 vs. 13x6 HD
+              </h3>
+              <p className="mt-2 text-caption leading-relaxed text-ink/70">
+                Both offer ear-to-ear natural hairlines on ultra-thin Swiss HD
+                lace that melts invisibly into all skin tones.
+              </p>
+
+              <ul className="mt-4 space-y-2 border-t border-ink/10 pt-4 text-caption text-ink/80">
+                <li className="flex items-start gap-2">
+                  <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-moss" />
+                  <span>
+                    <strong className="font-bold text-ink">
+                      13x4 Frontal:
+                    </strong>{" "}
+                    4&quot; deep parting — ideal for sleek middle/side parts and
+                    everyday glueless wear.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-coral" />
+                  <span>
+                    <strong className="font-bold text-ink">
+                      13x6 Deep HD:
+                    </strong>{" "}
+                    6&quot; deep parting — best for half-up styles, deep side
+                    flips, and maximum versatility.
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleHeroCta("lace-front-wigs")}
+              className="mt-6 inline-flex items-center gap-2 text-caption font-extrabold text-moss transition-colors hover:text-moss-dark"
+            >
+              Shop HD Lace Front Wigs
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Card 2: Bundle Density & Length Chart */}
+          <div className="flex flex-col justify-between rounded-card border border-ink/10 bg-white p-6 shadow-sm transition-all hover:border-moss/40 hover:shadow-md">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="rounded-pill bg-sun/35 px-3 py-1 text-[11px] font-bold text-ink">
+                  Density &amp; Length Chart
+                </span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-ink/45">
+                  02 / Fullness
+                </span>
+              </div>
+
+              <h3 className="text-title mt-4">How Many Bundles Do You Need?</h3>
+              <p className="mt-2 text-caption leading-relaxed text-ink/70">
+                Our single-donor raw bundles weigh a full 100g each with thick
+                ends from weft to tip.
+              </p>
+
+              <div className="mt-4 space-y-2 border-t border-ink/10 pt-4 text-caption">
+                <div className="flex items-center justify-between rounded-lg bg-cream px-3 py-2">
+                  <span className="font-bold text-ink">
+                    12&quot; – 16&quot; (Bob / Shoulder)
+                  </span>
+                  <span className="font-extrabold text-moss">
+                    2 Bundles + Closure
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-lg bg-cream px-3 py-2">
+                  <span className="font-bold text-ink">
+                    18&quot; – 22&quot; (Mid-Back)
+                  </span>
+                  <span className="font-extrabold text-moss">
+                    3 Bundles + Frontal
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-lg bg-cream px-3 py-2">
+                  <span className="font-bold text-ink">
+                    24&quot; – 30&quot; (Waist Length)
+                  </span>
+                  <span className="font-extrabold text-moss">
+                    4 Bundles + Frontal
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleHeroCta("raw-hair-bundles")}
+              className="mt-6 inline-flex items-center gap-2 text-caption font-extrabold text-moss transition-colors hover:text-moss-dark"
+            >
+              Browse Raw Hair Bundles
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Card 3: Verified Customer Social Proof */}
+          <div className="flex flex-col justify-between rounded-card border border-moss/25 bg-moss-dark p-6 text-white shadow-sm">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="rounded-pill bg-white/15 px-3 py-1 text-[11px] font-bold text-mint">
+                  Verified Client Love
+                </span>
+                <span className="text-[11px] font-extrabold text-sun">
+                  4.9 / 5.0 ★ (1,240+ Crowns)
+                </span>
+              </div>
+
+              <blockquote className="mt-4 text-[15px] font-semibold italic leading-relaxed text-white">
+                &ldquo;Ordered the 22&quot; Raw Vietnamese Body Wave unit from
+                Lagos to London—zero shedding after bleaching the knots, and the
+                HD lace vanished on my forehead without glue.&rdquo;
+              </blockquote>
+
+              <div className="mt-4 flex items-center gap-3 border-t border-white/15 pt-4">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-mint text-caption font-extrabold text-moss-dark">
+                  CA
+                </div>
+                <div>
+                  <p className="text-caption font-bold text-white">
+                    Chidinma A. · London, UK
+                  </p>
+                  <p className="text-[11px] text-mint/85">
+                    Verified Buyer · 13x6 HD Body Wave Unit
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                dispatch(
+                  setFilters({ in_stock: true, ordering: "-created_at" }),
+                );
+                scrollToCatalogTop();
+              }}
+              className="mt-6 inline-flex items-center gap-2 text-caption font-extrabold text-sun transition-colors hover:text-white"
+            >
+              Shop Bestselling Ready-to-Ship Units
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </section>
       <Footer />
     </div>
   );

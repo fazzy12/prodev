@@ -20,6 +20,7 @@ import { addToCart } from '../store/slices/cartSlice';
 import Navbar from '../components/layout/Navbar';
 import CartDrawer from '../components/layout/CartDrawer';
 import ErrorBanner from '../components/common/ErrorBanner';
+import Footer from "../components/layout/Footer";
 
 const FALLBACK_IMAGE =
   'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=1000&q=85';
@@ -142,9 +143,9 @@ const ProductDetailPage: React.FC = () => {
 
                 {/* Price */}
                 <p className="mt-4 text-3xl font-extrabold text-moss">
-                  {new Intl.NumberFormat('en-US', {
-                    style: 'currency',
-                    currency: 'USD',
+                  {new Intl.NumberFormat("en-US", {
+                    style: "currency",
+                    currency: "USD",
                   }).format(Number(product.price))}
                 </p>
 
@@ -153,7 +154,8 @@ const ProductDetailPage: React.FC = () => {
                   {product.is_in_stock ? (
                     <span className="inline-flex items-center gap-1.5 rounded-pill bg-mint px-3.5 py-1 text-caption font-semibold text-moss-dark">
                       <CheckCircle2 className="h-4 w-4 text-moss" />
-                      In Stock ({product.stock_quantity} units ready to dispatch)
+                      In Stock ({product.stock_quantity} units ready to
+                      dispatch)
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 rounded-pill bg-coral/15 px-3.5 py-1 text-caption font-semibold text-coral">
@@ -165,7 +167,9 @@ const ProductDetailPage: React.FC = () => {
 
                 {/* Description */}
                 <div className="mt-6 border-t border-ink/10 pt-6">
-                  <h2 className="text-title">Hair Details &amp; Specifications</h2>
+                  <h2 className="text-title">
+                    Hair Details &amp; Specifications
+                  </h2>
                   <p className="mt-2.5 leading-relaxed text-ink/75">
                     {product.description}
                   </p>
@@ -190,7 +194,7 @@ const ProductDetailPage: React.FC = () => {
                         type="button"
                         onClick={() =>
                           setQuantity((q) =>
-                            Math.min(product.stock_quantity, q + 1)
+                            Math.min(product.stock_quantity, q + 1),
                           )
                         }
                         aria-label="Increase quantity"
@@ -210,7 +214,7 @@ const ProductDetailPage: React.FC = () => {
                     <ShoppingBag className="h-5 w-5" />
                     {product.is_in_stock
                       ? `Add to Bag · $${(Number(product.price) * quantity).toFixed(2)}`
-                      : 'Currently Sold Out'}
+                      : "Currently Sold Out"}
                   </button>
                 </div>
               </div>
@@ -259,9 +263,7 @@ const ProductDetailPage: React.FC = () => {
                     <span className="block font-bold text-ink">
                       Free Express Shipping
                     </span>
-                    <span className="text-ink/65">
-                      On all orders over $250
-                    </span>
+                    <span className="text-ink/65">On all orders over $250</span>
                   </div>
                 </div>
               </div>
@@ -269,6 +271,7 @@ const ProductDetailPage: React.FC = () => {
           </div>
         )}
       </main>
+      <Footer />
     </div>
   );
 };

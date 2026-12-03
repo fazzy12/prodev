@@ -25,6 +25,7 @@ import ProductCard from "../components/catalog/ProductCard";
 import ProductSkeleton from "../components/catalog/ProductSkeleton";
 import Pagination from "../components/catalog/Pagination";
 import ErrorBanner from "../components/common/ErrorBanner";
+import Footer from "../components/layout/Footer";
 
 const HERO_SLIDES = [
   {
@@ -381,6 +382,7 @@ const CatalogPage: React.FC = () => {
           </div>
         </div>
       </main>
+      <Footer />
     </div>
   );
 };

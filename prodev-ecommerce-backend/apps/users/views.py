@@ -1,17 +1,17 @@
-from rest_framework import generics, permissions
-from .models import User
-from .serializers import RegisterSerializer, UserProfileSerializer
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 
-class RegisterView(generics.CreateAPIView):
-    queryset = User.objects.all()
-    permission_classes = (permissions.AllowAny,)
-    serializer_class = RegisterSerializer
+class MeView(APIView):
+    permission_classes = [IsAuthenticated]
 
-
-class MeView(generics.RetrieveUpdateAPIView):
-    serializer_class = UserProfileSerializer
-    permission_classes = (permissions.IsAuthenticated,)
-
-    def get_object(self):
-        return self.request.user
+    def get(self, request):
+        user = request.user
+        return Response({
+            'id': str(user.id),
+            'email': user.email,
+            'username': getattr(user, 'username', user.email),
+            'is_staff': user.is_staff,
+            'is_superuser': user.is_superuser,
+        })

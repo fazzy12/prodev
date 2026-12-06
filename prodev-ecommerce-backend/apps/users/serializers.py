@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import User
 
 
@@ -16,5 +17,17 @@ class RegisterSerializer(serializers.ModelSerializer):
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ('id', 'email', 'username', 'is_admin', 'date_joined')
-        read_only_fields = ('id', 'email', 'is_admin', 'date_joined')
+        fields = ('id', 'email', 'username', 'is_admin',
+                  'is_staff', 'is_superuser', 'date_joined')
+        read_only_fields = ('id', 'email', 'is_admin',
+                            'is_staff', 'is_superuser', 'date_joined')
+
+
+class FlexibleTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        login_id = attrs.get(self.username_field, '')
+        if '@' in login_id:
+            user = User.objects.filter(email__iexact=login_id).first()
+            if user:
+                attrs[self.username_field] = getattr(user, self.username_field)
+        return super().validate(attrs)

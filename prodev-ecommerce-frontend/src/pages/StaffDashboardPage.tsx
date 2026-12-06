@@ -19,7 +19,6 @@ import { useAppDispatch, useAppSelector } from "../store";
 import { fetchCurrentStaff, logoutStaff } from "../store/slices/authSlice";
 import { fetchCategories } from "../store/slices/categoriesSlice";
 import type { Product } from "../types/product";
-import Footer from "../components/layout/Footer"
 
 interface PromoItem {
   id: string;
@@ -118,9 +117,9 @@ const StaffDashboardPage: React.FC = () => {
     try {
       dispatch(fetchCategories());
       const [prodRes, promoRes, heroRes] = await Promise.all([
-        axiosClient.get("/products/?page_size=100"),
-        axiosClient.get("/promos/"),
-        axiosClient.get("/hero-slides/"),
+        axiosClient.get("/catalog/products/?page_size=100"),
+        axiosClient.get("/catalog/promos/"),
+        axiosClient.get("/catalog/hero-slides/"),
       ]);
       setProducts(prodRes.data.results || prodRes.data);
       setPromos(promoRes.data.results || promoRes.data);
@@ -181,7 +180,7 @@ const StaffDashboardPage: React.FC = () => {
       const payload = new FormData();
       payload.append("image", file);
       const res = await axiosClient.post<{ image_url: string }>(
-        "/upload-image/",
+        "/catalog/upload-image/",
         payload,
         { headers: { "Content-Type": "multipart/form-data" } },
       );
@@ -214,10 +213,13 @@ const StaffDashboardPage: React.FC = () => {
       };
 
       if (editingProduct) {
-        await axiosClient.patch(`/products/${editingProduct.slug}/`, payload);
+        await axiosClient.patch(
+          `/catalog/products/${editingProduct.slug}/`,
+          payload,
+        );
         showToast("Product updated!");
       } else {
-        await axiosClient.post("/products/", payload);
+        await axiosClient.post("/catalog/products/", payload);
         showToast("New hair product published!");
       }
 
@@ -233,7 +235,7 @@ const StaffDashboardPage: React.FC = () => {
   const handleDeleteProduct = async (slug: string, name: string) => {
     if (!window.confirm(`Delete "${name}" from the storefront?`)) return;
     try {
-      await axiosClient.delete(`/products/${slug}/`);
+      await axiosClient.delete(`/catalog/products/${slug}/`);
       setProducts((prev) => prev.filter((p) => p.slug !== slug));
       showToast("Product removed.");
     } catch (err) {
@@ -244,7 +246,7 @@ const StaffDashboardPage: React.FC = () => {
   const handleCreatePromo = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await axiosClient.post<PromoItem>("/promos/", {
+      const res = await axiosClient.post<PromoItem>("/catalog/promos/", {
         ...newPromo,
         is_active: true,
         order: promos.length,
@@ -259,7 +261,7 @@ const StaffDashboardPage: React.FC = () => {
 
   const handleDeletePromo = async (id: string) => {
     try {
-      await axiosClient.delete(`/promos/${id}/`);
+      await axiosClient.delete(`/catalog/promos/${id}/`);
       setPromos((prev) => prev.filter((p) => p.id !== id));
       showToast("Promo removed.");
     } catch (err) {
@@ -270,7 +272,7 @@ const StaffDashboardPage: React.FC = () => {
   const handleCreateHero = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await axiosClient.post<HeroItem>("/hero-slides/", {
+      const res = await axiosClient.post<HeroItem>("/catalog/hero-slides/", {
         ...newHero,
         is_active: true,
         order: heroes.length,
@@ -294,7 +296,7 @@ const StaffDashboardPage: React.FC = () => {
 
   const handleDeleteHero = async (id: string) => {
     try {
-      await axiosClient.delete(`/hero-slides/${id}/`);
+      await axiosClient.delete(`/catalog/hero-slides/${id}/`);
       setHeroes((prev) => prev.filter((h) => h.id !== id));
       showToast("Hero slide removed.");
     } catch (err) {
@@ -881,7 +883,6 @@ const StaffDashboardPage: React.FC = () => {
           </div>
         </div>
       )}
-    <Footer />
     </div>
   );
 };

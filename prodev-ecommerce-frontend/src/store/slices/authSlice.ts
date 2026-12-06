@@ -31,8 +31,7 @@ export const loginStaff = createAsyncThunk<
   { rejectValue: string }
 >('auth/loginStaff', async ({ emailOrUsername, password }, { rejectWithValue }) => {
   try {
-    // Supports either email or username depending on your custom User model
-    const tokenRes = await axiosClient.post('/auth/token/', {
+    const tokenRes = await axiosClient.post('/auth/login/', {
       email: emailOrUsername,
       username: emailOrUsername,
       password,

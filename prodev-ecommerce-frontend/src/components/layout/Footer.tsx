@@ -158,16 +158,12 @@ const Footer: React.FC = () => {
               className="inline-flex items-baseline gap-1.5"
             >
               <span className="text-2xl font-extrabold tracking-tighter text-moss">
-                LUXE
+                Nature&apos;s
               </span>
-              <span className="text-2xl font-extrabold tracking-tighter text-ink">
-                MOSS
-              </span>
-              <span className="ml-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-moss">
-                Nature&apos;s Wig Shop
+              <span className="text-2xl font-extrabold tracking-tighter text-moss">
+                 Wig Shop
               </span>
             </Link>
-
             <p className="mt-4 max-w-md text-[13px] leading-relaxed text-ink/65">
               Headquartered in Lagos and trusted by women &amp; celebrity
               stylists worldwide. We source 100% unprocessed single-donor raw
@@ -388,6 +384,7 @@ const Footer: React.FC = () => {
                     Contact Concierge
                   </a>
                 </li>
+                <li><Link className="transition-colors hover:text-moss" to="/staff/login">Staff &amp; Owner CMS</Link></li>
               </ul>
             </div>
           </div>

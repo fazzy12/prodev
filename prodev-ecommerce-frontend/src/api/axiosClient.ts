@@ -1,40 +1,34 @@
-import axios, { AxiosError } from 'axios';
+import axios from 'axios';
 
 const axiosClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'https://prodev-ecommerce-backend.onrender.com/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api',
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 30000, // 30s timeout to accommodate Render free-tier cold starts
+  timeout: 30000
 });
 
-axiosClient.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('access_token');
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+axiosClient.interceptors.request.use((config) => {
+  const token = localStorage.getItem('nature_shop_access_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
 
-export const extractApiError = (error: unknown): string => {
+export function extractApiError(error: unknown): string {
   if (axios.isAxiosError(error)) {
-    const axiosErr = error as AxiosError<{ detail?: string; message?: string }>;
-    if (axiosErr.code === 'ECONNABORTED') {
-      return 'Server is waking up from sleep. Please click Retry in a moment.';
+    const data = error.response?.data;
+    if (typeof data === 'string') return data;
+    if (data?.detail) return String(data.detail);
+    if (data && typeof data === 'object') {
+      const firstKey = Object.keys(data)[0];
+      const val = data[firstKey];
+      return Array.isArray(val) ? `${firstKey}: ${val[0]}` : String(val);
     }
-    if (!axiosErr.response) {
-      return 'Network error. Please check your internet connection.';
-    }
-    return (
-      axiosErr.response.data?.detail ||
-      axiosErr.response.data?.message ||
-      `Request failed with status ${axiosErr.response.status}`
-    );
+    return error.message || 'Network error occurred.';
   }
   return 'An unexpected error occurred.';
-};
+}
 
 export default axiosClient;

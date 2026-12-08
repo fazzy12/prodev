@@ -86,6 +86,11 @@ const StaffDashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
+  // Quick Add Category State (inline inside Category dropdown)
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [creatingCategory, setCreatingCategory] = useState(false);
+
   // Product Form State (Two-Column Studio)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [saving, setSaving] = useState(false);
@@ -178,6 +183,28 @@ const StaffDashboardPage: React.FC = () => {
       setFormData((prev) => ({ ...prev, category: categories[0].id }));
     }
   }, [categories, formData.category, editingProduct]);
+
+  const handleCreateCategory = async () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    setCreatingCategory(true);
+    setFormError(null);
+    try {
+      const res = await axiosClient.post<{ id: string; name: string }>(
+        "/catalog/categories/",
+        { name: trimmed },
+      );
+      await dispatch(fetchCategories());
+      setFormData((prev) => ({ ...prev, category: res.data.id }));
+      setNewCategoryName("");
+      setAddingCategory(false);
+      showToast(`Category "${res.data.name}" added!`);
+    } catch (err) {
+      setFormError(extractApiError(err));
+    } finally {
+      setCreatingCategory(false);
+    }
+  };
 
   // Derived category counts for sidebar tree
   const categoryCounts = useMemo(() => {
@@ -423,7 +450,8 @@ const StaffDashboardPage: React.FC = () => {
           </div>
           <div>
             <span className="text-[15px] font-extrabold tracking-tight text-ink">
-              LUXE MOSS<sup className="ml-0.5 text-[9px] font-bold">®</sup>
+              Nature&apos;s shop
+              <sup className="ml-0.5 text-[9px] font-bold">®</sup>
             </span>
             <p className="text-[10px] font-bold uppercase tracking-widest text-moss">
               Studio CMS
@@ -453,7 +481,7 @@ const StaffDashboardPage: React.FC = () => {
             Home
           </button>
 
-          {/* Expandable Product Tree (Matching Screenshot) */}
+          {/* Expandable Product Tree */}
           <div>
             <button
               type="button"
@@ -662,7 +690,7 @@ const StaffDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Main White Workspace Card Container (Matching Screenshot) */}
+      {/* Main White Workspace Card Container */}
       <div className="flex flex-1 flex-col p-2 sm:p-4">
         <div className="flex flex-1 flex-col rounded-2xl border border-ink/10 bg-white shadow-xs">
           {/* Top Utility Header */}
@@ -709,7 +737,7 @@ const StaffDashboardPage: React.FC = () => {
                 <ExternalLink className="h-3.5 w-3.5 text-moss" />
               </Link>
 
-              {/* Profile Badge (Top Right like Screenshot) */}
+              {/* Profile Badge */}
               {user && (
                 <div className="flex items-center gap-2.5 rounded-xl border border-ink/10 bg-[#F6F5F0]/70 px-3 py-1.5">
                   <div className="flex h-7 w-7 items-center justify-center rounded-full bg-moss text-[11px] font-extrabold text-white uppercase">
@@ -731,7 +759,7 @@ const StaffDashboardPage: React.FC = () => {
             </div>
           </header>
 
-          {/* WORKSPACE VIEW 1: UPLOAD / EDIT PRODUCT STUDIO (Matches Screenshot) */}
+          {/* WORKSPACE VIEW 1: UPLOAD / EDIT PRODUCT STUDIO */}
           {activeNav === "upload" && (
             <div className="flex-1 p-6 sm:p-8">
               {/* Page Title & Action Buttons */}
@@ -826,30 +854,69 @@ const StaffDashboardPage: React.FC = () => {
                       />
                     </div>
 
+                    {/* Category Dropdown + Inline "+ New Category" */}
                     <div>
-                      <label className="block text-[12px] font-bold text-ink">
-                        Category
-                      </label>
-                      <select
-                        required
-                        value={formData.category}
-                        onChange={(e) =>
-                          setFormData((f) => ({
-                            ...f,
-                            category: e.target.value,
-                          }))
-                        }
-                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-white px-3.5 py-2.5 text-[13px] font-medium text-ink focus:border-moss focus:outline-none"
-                      >
-                        <option value="" disabled>
-                          Select hair category...
-                        </option>
-                        {categories.map((cat) => (
-                          <option key={cat.id} value={cat.id}>
-                            {cat.name}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[12px] font-bold text-ink">
+                          Category
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setAddingCategory((v) => !v)}
+                          className="inline-flex items-center gap-1 text-[11px] font-extrabold text-moss hover:text-moss-dark"
+                        >
+                          <Plus className="h-3 w-3" />
+                          {addingCategory ? "Cancel" : "New Category"}
+                        </button>
+                      </div>
+
+                      {addingCategory ? (
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={newCategoryName}
+                            onChange={(e) => setNewCategoryName(e.target.value)}
+                            placeholder="e.g. HD Lace Front Wigs"
+                            className="flex-1 rounded-xl border border-moss bg-white px-3.5 py-2.5 text-[13px] font-medium text-ink focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={
+                              creatingCategory || !newCategoryName.trim()
+                            }
+                            onClick={handleCreateCategory}
+                            className="rounded-xl bg-moss px-4 py-2.5 text-[12px] font-extrabold text-white hover:bg-moss-dark disabled:opacity-50"
+                          >
+                            {creatingCategory ? "Saving..." : "Save"}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="relative mt-1.5">
+                          <select
+                            required
+                            value={formData.category}
+                            onChange={(e) =>
+                              setFormData((f) => ({
+                                ...f,
+                                category: e.target.value,
+                              }))
+                            }
+                            className="w-full appearance-none rounded-xl border border-ink/15 bg-white px-3.5 py-2.5 pr-10 text-[13px] font-medium text-ink focus:border-moss focus:outline-none"
+                          >
+                            <option value="" disabled>
+                              {categories.length === 0
+                                ? 'No categories yet — click "+ New Category"'
+                                : "Select hair category..."}
+                            </option>
+                            {categories.map((cat) => (
+                              <option key={cat.id} value={cat.id}>
+                                {cat.name}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/50" />
+                        </div>
+                      )}
                     </div>
 
                     <div>
@@ -947,7 +1014,6 @@ const StaffDashboardPage: React.FC = () => {
                         Product Photos
                       </label>
 
-                      {/* Dashed Drag & Drop Box */}
                       <div
                         onDragOver={(e) => {
                           e.preventDefault();
@@ -985,7 +1051,6 @@ const StaffDashboardPage: React.FC = () => {
                         />
                       </div>
 
-                      {/* Optional Direct Image URL Input */}
                       <input
                         type="url"
                         value={formData.image_url}
@@ -999,7 +1064,6 @@ const StaffDashboardPage: React.FC = () => {
                         className="mt-2.5 w-full rounded-xl border border-ink/15 px-3 py-2 text-[12px] text-ink placeholder:text-ink/45 focus:border-moss focus:outline-none"
                       />
 
-                      {/* Thumbnail Preview Strip (Matching Screenshot) */}
                       {formData.image_url && (
                         <div className="mt-3 flex items-center gap-2.5">
                           <div className="relative h-16 w-16 overflow-hidden rounded-xl border border-ink/15 bg-cream">
@@ -1178,17 +1242,41 @@ const StaffDashboardPage: React.FC = () => {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetProductForm();
-                    setActiveNav("upload");
-                  }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-caption font-extrabold text-white shadow-xs hover:opacity-95"
-                >
-                  <Plus className="h-4 w-4" />
-                  Upload New Hair Unit
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  {/* Category Filter Dropdown */}
+                  <div className="relative">
+                    <select
+                      value={selectedCategoryFilter}
+                      onChange={(e) =>
+                        setSelectedCategoryFilter(e.target.value)
+                      }
+                      aria-label="Filter by hair category"
+                      className="appearance-none rounded-xl border border-ink/15 bg-white py-2.5 pl-3.5 pr-9 text-caption font-bold text-ink focus:border-moss focus:outline-none"
+                    >
+                      <option value="all">
+                        All Categories ({products.length})
+                      </option>
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name} ({categoryCounts[cat.id] || 0})
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/50" />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetProductForm();
+                      setActiveNav("upload");
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-caption font-extrabold text-white shadow-xs hover:opacity-95"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Upload New Hair Unit
+                  </button>
+                </div>
               </div>
 
               <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white">
@@ -1616,7 +1704,7 @@ const StaffDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* WORKSPACE VIEW 5: ORDERS & PAYMENTS (Future Module Slot) */}
+          {/* WORKSPACE VIEW 5: ORDERS & PAYMENTS */}
           {activeNav === "orders" && (
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-mint text-moss-dark">

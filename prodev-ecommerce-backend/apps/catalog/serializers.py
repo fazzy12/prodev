@@ -4,16 +4,19 @@ from .models import Category, Product, PromoBanner, HeroSlide
 
 class CategorySerializer(serializers.ModelSerializer):
     product_count = serializers.IntegerField(
-        source='products.count', read_only=True)
+        source='products.count', read_only=True
+    )
 
     class Meta:
         model = Category
         fields = ['id', 'name', 'slug', 'description', 'product_count']
+        read_only_fields = ['id', 'slug', 'product_count']
 
 
 class ProductSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(
-        source='category.name', read_only=True)
+        source='category.name', read_only=True
+    )
     is_in_stock = serializers.BooleanField(read_only=True)
 
     class Meta:
@@ -32,12 +35,15 @@ class ProductSerializer(serializers.ModelSerializer):
             'is_active',
             'created_at',
         ]
+        read_only_fields = ['id', 'slug',
+                            'category_name', 'is_in_stock', 'created_at']
 
 
 class PromoBannerSerializer(serializers.ModelSerializer):
     class Meta:
         model = PromoBanner
         fields = ['id', 'text', 'cta', 'category_slug', 'is_active', 'order']
+        read_only_fields = ['id']
 
 
 class HeroSlideSerializer(serializers.ModelSerializer):
@@ -56,3 +62,4 @@ class HeroSlideSerializer(serializers.ModelSerializer):
             'is_active',
             'order',
         ]
+        read_only_fields = ['id']

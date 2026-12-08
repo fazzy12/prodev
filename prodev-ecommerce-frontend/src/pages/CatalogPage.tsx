@@ -10,6 +10,7 @@ import {
   Flame,
   ArrowRight,
 } from "lucide-react";
+import axiosClient from "../api/axiosClient";
 import { useAppDispatch, useAppSelector } from "../store";
 import { fetchCategories } from "../store/slices/categoriesSlice";
 import {
@@ -27,7 +28,33 @@ import Pagination from "../components/catalog/Pagination";
 import ErrorBanner from "../components/common/ErrorBanner";
 import Footer from "../components/layout/Footer";
 
-const HERO_SLIDES = [
+interface HeroSlideItem {
+  id?: string;
+  tabLabel: string;
+  eyebrow: string;
+  line1: string;
+  line2: string;
+  accent: string;
+  ctaText: string;
+  categorySlug: string;
+  image: string;
+}
+
+interface ApiHeroSlide {
+  id: string;
+  tab_label: string;
+  eyebrow: string;
+  line1: string;
+  line2: string;
+  accent: string;
+  cta_text: string;
+  category_slug: string;
+  image_url: string;
+  is_active: boolean;
+  order: number;
+}
+
+const FALLBACK_HERO_SLIDES: HeroSlideItem[] = [
   {
     tabLabel: "Nature's Crown",
     eyebrow: "NATURE'S WIG SHOP · 100% UNPROCESSED VIRGIN HAIR",
@@ -67,10 +94,49 @@ const CatalogPage: React.FC = () => {
   } = useAppSelector((state) => state.products);
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [heroSlides, setHeroSlides] =
+    useState<HeroSlideItem[]>(FALLBACK_HERO_SLIDES);
   const [heroSlide, setHeroSlide] = useState(0);
 
   const catalogTopRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // Fetch live hero campaign slides from CMS backend, falling back to static slides
+  useEffect(() => {
+    let isMounted = true;
+    axiosClient
+      .get("/catalog/hero-slides/")
+      .then((res) => {
+        if (!isMounted) return;
+        const raw: ApiHeroSlide[] = res.data.results || res.data;
+        const active = raw
+          .filter((slide) => slide.is_active !== false)
+          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+          .map((slide) => ({
+            id: slide.id,
+            tabLabel: slide.tab_label,
+            eyebrow: slide.eyebrow,
+            line1: slide.line1,
+            line2: slide.line2,
+            accent: slide.accent,
+            ctaText: slide.cta_text,
+            categorySlug: slide.category_slug || "",
+            image: slide.image_url,
+          }));
+
+        if (active.length > 0) {
+          setHeroSlides(active);
+          setHeroSlide(0);
+        }
+      })
+      .catch(() => {
+        // Keep FALLBACK_HERO_SLIDES on error
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     dispatch(fetchCategories());
@@ -114,7 +180,8 @@ const CatalogPage: React.FC = () => {
     scrollToCatalogTop();
   };
 
-  const currentHero = HERO_SLIDES[heroSlide];
+  const currentHero =
+    heroSlides[heroSlide % heroSlides.length] || FALLBACK_HERO_SLIDES[0];
 
   return (
     <div className="min-h-screen bg-cream text-ink">
@@ -158,11 +225,11 @@ const CatalogPage: React.FC = () => {
 
           {/* Bottom Slide Switcher */}
           <div className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-6">
-            {HERO_SLIDES.map((slide, idx) => {
+            {heroSlides.map((slide, idx) => {
               const active = heroSlide === idx;
               return (
                 <button
-                  key={slide.tabLabel}
+                  key={slide.id || `${slide.tabLabel}-${idx}`}
                   type="button"
                   onClick={() => setHeroSlide(idx)}
                   className={`border-b-2 pb-1.5 text-[13px] font-bold tracking-wide transition-colors ${
@@ -382,6 +449,7 @@ const CatalogPage: React.FC = () => {
           </div>
         </div>
       </main>
+
       {/* Hair Texture & Length Guide + Social Proof Strip (90% Width) */}
       <section
         aria-label="Hair Texture and Length Guide"

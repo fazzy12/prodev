@@ -1,21 +1,31 @@
 import os
 import uuid
 from django.core.files.storage import default_storage
-from rest_framework import viewsets, status
-from rest_framework.parsers import MultiPartParser, FormParser
-from rest_framework.permissions import IsAdminUser
+from rest_framework import status, viewsets
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Category, Product, PromoBanner, HeroSlide
+from .filters import ProductFilter
+from .models import Category, HeroSlide, Product, PromoBanner
+from .permissions import IsStaffOrReadOnly
 from .serializers import (
     CategorySerializer,
+    HeroSlideSerializer,
     ProductSerializer,
     PromoBannerSerializer,
-    HeroSlideSerializer,
 )
-from .filters import ProductFilter
-from .permissions import IsStaffOrReadOnly
+
+ALLOWED_IMAGE_TYPES = {'image/jpeg', 'image/png', 'image/webp', 'image/gif'}
+MAX_IMAGE_SIZE = 10 * 1024 * 1024  # 10 MB
+
+
+def _is_staff_member(user) -> bool:
+    return bool(
+        user
+        and user.is_authenticated
+        and (user.is_staff or user.is_superuser or getattr(user, 'is_admin', False))
+    )
 
 
 class CategoryViewSet(viewsets.ModelViewSet):
@@ -36,8 +46,7 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        # Staff see inactive products too; shoppers only see active items
-        if self.request.user.is_authenticated and self.request.user.is_staff:
+        if _is_staff_member(self.request.user):
             return qs
         return qs.filter(is_active=True)
 
@@ -49,7 +58,7 @@ class PromoBannerViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        if self.request.user.is_authenticated and self.request.user.is_staff:
+        if _is_staff_member(self.request.user):
             return qs
         return qs.filter(is_active=True)
 
@@ -61,13 +70,13 @@ class HeroSlideViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        if self.request.user.is_authenticated and self.request.user.is_staff:
+        if _is_staff_member(self.request.user):
             return qs
         return qs.filter(is_active=True)
 
 
 class ImageUploadView(APIView):
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsStaffOrReadOnly]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
@@ -75,6 +84,18 @@ class ImageUploadView(APIView):
         if not file_obj:
             return Response(
                 {'detail': 'No image file provided under key "image".'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if file_obj.content_type not in ALLOWED_IMAGE_TYPES:
+            return Response(
+                {'detail': 'Unsupported image format. Please upload PNG, JPG, or WEBP.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if file_obj.size > MAX_IMAGE_SIZE:
+            return Response(
+                {'detail': 'Image exceeds maximum 10MB file size.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

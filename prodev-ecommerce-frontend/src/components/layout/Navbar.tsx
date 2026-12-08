@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { setCartOpen } from "../../store/slices/cartSlice";
 import {
   Search,
@@ -9,29 +9,48 @@ import {
   SlidersHorizontal,
   ChevronDown,
   Share2,
-} from 'lucide-react';
-import { useAppDispatch, useAppSelector } from '../../store';
-import { resetFilters, setFilters } from '../../store/slices/productsSlice';
+} from "lucide-react";
+import axiosClient from "../../api/axiosClient";
+import { useAppDispatch, useAppSelector } from "../../store";
+import { resetFilters, setFilters } from "../../store/slices/productsSlice";
 
 interface NavbarProps {
   onOpenMobileFilters?: () => void;
 }
 
-const PROMO_SLIDES = [
+interface PromoSlide {
+  id?: string;
+  text: string;
+  cta: string;
+  categorySlug: string;
+  is_active?: boolean;
+  order?: number;
+}
+
+interface ApiPromoBanner {
+  id: string;
+  text: string;
+  cta: string;
+  category_slug: string;
+  is_active: boolean;
+  order: number;
+}
+
+const FALLBACK_PROMO_SLIDES: PromoSlide[] = [
   {
-    text: 'Up to 30% Off Raw Vietnamese & Burmese Bundles',
-    cta: 'Shop Raw Bundles',
-    categorySlug: 'raw-hair-bundles',
+    text: "Up to 30% Off Raw Vietnamese & Burmese Bundles",
+    cta: "Shop Raw Bundles",
+    categorySlug: "raw-hair-bundles",
   },
   {
-    text: '100% Unprocessed Glueless HD Lace Wigs — Free Express Delivery',
-    cta: 'Explore Lace Wigs',
-    categorySlug: 'lace-front-wigs',
+    text: "100% Unprocessed Glueless HD Lace Wigs — Free Express Delivery",
+    cta: "Explore Lace Wigs",
+    categorySlug: "lace-front-wigs",
   },
   {
     text: "Nature's Wig Shop Promise: Single-Donor, Cuticle-Aligned & Tangle-Free",
-    cta: 'View All Hair',
-    categorySlug: '',
+    cta: "View All Hair",
+    categorySlug: "",
   },
 ];
 
@@ -47,19 +66,54 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
   );
 
   const [searchInput, setSearchInput] = useState(filters.search);
+  const [promoSlides, setPromoSlides] = useState<PromoSlide[]>(
+    FALLBACK_PROMO_SLIDES,
+  );
   const [promoIndex, setPromoIndex] = useState(0);
 
   useEffect(() => {
     setSearchInput(filters.search);
   }, [filters.search]);
 
+  // Fetch live promo banners from CMS backend, falling back to static slides
+  useEffect(() => {
+    let isMounted = true;
+    axiosClient
+      .get("/catalog/promos/")
+      .then((res) => {
+        if (!isMounted) return;
+        const raw: ApiPromoBanner[] = res.data.results || res.data;
+        const active = raw
+          .filter((item) => item.is_active !== false)
+          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+          .map((item) => ({
+            id: item.id,
+            text: item.text,
+            cta: item.cta,
+            categorySlug: item.category_slug || "",
+          }));
+
+        if (active.length > 0) {
+          setPromoSlides(active);
+          setPromoIndex(0);
+        }
+      })
+      .catch(() => {
+        // Keep FALLBACK_PROMO_SLIDES on error
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // 400ms debounced search
   useEffect(() => {
     const timer = setTimeout(() => {
       if (searchInput !== filters.search) {
         dispatch(setFilters({ search: searchInput }));
-        if (location.pathname !== '/') {
-          navigate('/');
+        if (location.pathname !== "/") {
+          navigate("/");
         }
       }
     }, 400);
@@ -69,16 +123,17 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
 
   // Rotate promo ticker every 3.5 seconds
   useEffect(() => {
+    if (promoSlides.length <= 1) return;
     const interval = setInterval(() => {
-      setPromoIndex((prev) => (prev + 1) % PROMO_SLIDES.length);
+      setPromoIndex((prev) => (prev + 1) % promoSlides.length);
     }, 3500);
     return () => clearInterval(interval);
-  }, []);
+  }, [promoSlides.length]);
 
   const handleCategoryClick = (slug: string) => {
     dispatch(setFilters({ category: slug }));
-    if (location.pathname !== '/') {
-      navigate('/');
+    if (location.pathname !== "/") {
+      navigate("/");
     }
   };
 
@@ -86,7 +141,8 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
     dispatch(resetFilters());
   };
 
-  const activePromo = PROMO_SLIDES[promoIndex];
+  const activePromo =
+    promoSlides[promoIndex % promoSlides.length] || FALLBACK_PROMO_SLIDES[0];
 
   return (
     <header className="sticky top-0 z-30 bg-white">
@@ -105,8 +161,10 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
               <ChevronDown className="h-3 w-3 text-ink/50" />
             </span>
             <span className="pl-3.5">
-              Need Help? Stylist Line:{' '}
-              <strong className="font-semibold text-ink">+234 (0) 800 589 6677</strong>
+              Need Help? Stylist Line:{" "}
+              <strong className="font-semibold text-ink">
+                +234 (0) 800 589 6677
+              </strong>
             </span>
           </div>
 
@@ -115,8 +173,10 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
             <button
               type="button"
               onClick={() => {
-                dispatch(setFilters({ in_stock: true, ordering: '-created_at' }));
-                navigate('/');
+                dispatch(
+                  setFilters({ in_stock: true, ordering: "-created_at" }),
+                );
+                navigate("/");
               }}
               className="hover:text-moss"
             >
@@ -125,8 +185,8 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
             <button
               type="button"
               onClick={() => {
-                dispatch(setFilters({ ordering: 'price' }));
-                navigate('/');
+                dispatch(setFilters({ ordering: "price" }));
+                navigate("/");
               }}
               className="hover:text-moss"
             >
@@ -134,7 +194,7 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
             </button>
             <button
               type="button"
-              onClick={() => handleCategoryClick('hair-care-styling')}
+              onClick={() => handleCategoryClick("hair-care-styling")}
               className="hover:text-moss"
             >
               Hair Care Guide
@@ -206,9 +266,6 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
               <span className="text-2xl font-extrabold tracking-tighter text-moss">
                 Nature&apos;s Wig Shop
               </span>
-              {/* <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-moss">
-                
-              </span> */}
             </Link>
           </div>
 
@@ -219,11 +276,11 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
           >
             <button
               type="button"
-              onClick={() => handleCategoryClick('')}
+              onClick={() => handleCategoryClick("")}
               className={`relative whitespace-nowrap text-[12px] font-extrabold uppercase tracking-wider transition-colors ${
-                filters.category === ''
-                  ? 'text-moss'
-                  : 'text-ink hover:text-moss'
+                filters.category === ""
+                  ? "text-moss"
+                  : "text-ink hover:text-moss"
               }`}
             >
               All Hair
@@ -233,10 +290,10 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
               const isSelected = filters.category === cat.slug;
               const badge =
                 index === 0
-                  ? { label: 'HOT', bg: 'bg-sun text-ink' }
+                  ? { label: "HOT", bg: "bg-sun text-ink" }
                   : index === 1
-                  ? { label: 'RAW', bg: 'bg-coral text-white' }
-                  : null;
+                    ? { label: "RAW", bg: "bg-coral text-white" }
+                    : null;
 
               return (
                 <button
@@ -244,7 +301,7 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
                   type="button"
                   onClick={() => handleCategoryClick(cat.slug)}
                   className={`relative whitespace-nowrap text-[12px] font-extrabold uppercase tracking-wider transition-colors ${
-                    isSelected ? 'text-moss' : 'text-ink hover:text-moss'
+                    isSelected ? "text-moss" : "text-ink hover:text-moss"
                   }`}
                 >
                   {badge && (
@@ -262,8 +319,8 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
             <button
               type="button"
               onClick={() => {
-                dispatch(setFilters({ in_stock: true, ordering: 'price' }));
-                navigate('/');
+                dispatch(setFilters({ in_stock: true, ordering: "price" }));
+                navigate("/");
               }}
               className="whitespace-nowrap text-[12px] font-extrabold uppercase tracking-wider text-moss transition-colors hover:text-moss-dark"
             >
@@ -285,7 +342,7 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
               {searchInput ? (
                 <button
                   type="button"
-                  onClick={() => setSearchInput('')}
+                  onClick={() => setSearchInput("")}
                   aria-label="Clear search"
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink/50 hover:text-ink"
                 >
@@ -297,25 +354,24 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
             </div>
 
             <Link
-              to="/"
-              onClick={handleBrandReset}
-              aria-label="User account"
+              to="/staff/login"
+              aria-label="Staff & Owner Portal"
               className="inline-flex rounded-full p-2 text-ink transition-colors hover:bg-mint hover:text-moss-dark"
             >
               <User className="h-5 w-5 stroke-[1.75]" />
             </Link>
 
-              <button
-    type="button"
-    onClick={() => dispatch(setCartOpen(true))}
-    aria-label="Open shopping bag"
-    className="relative inline-flex rounded-full p-2 text-ink transition-colors hover:bg-mint hover:text-moss-dark"
-  >
-    <ShoppingBag className="h-5 w-5 stroke-[1.75]" />
-    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-moss px-1 text-[10px] font-bold text-white">
-      {bagCount}
-    </span>
-  </button>
+            <button
+              type="button"
+              onClick={() => dispatch(setCartOpen(true))}
+              aria-label="Open shopping bag"
+              className="relative inline-flex rounded-full p-2 text-ink transition-colors hover:bg-mint hover:text-moss-dark"
+            >
+              <ShoppingBag className="h-5 w-5 stroke-[1.75]" />
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-moss px-1 text-[10px] font-bold text-white">
+                {bagCount}
+              </span>
+            </button>
 
             {onOpenMobileFilters && (
               <button
@@ -338,13 +394,15 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
           <p className="text-[13px] font-semibold text-ink">
             {activePromo.text}
           </p>
-          <button
-            type="button"
-            onClick={() => handleCategoryClick(activePromo.categorySlug)}
-            className="mt-0.5 text-[12px] font-bold text-moss underline decoration-moss/60 underline-offset-4 transition-colors hover:text-moss-dark"
-          >
-            {activePromo.cta}
-          </button>
+          {activePromo.cta && (
+            <button
+              type="button"
+              onClick={() => handleCategoryClick(activePromo.categorySlug)}
+              className="mt-0.5 text-[12px] font-bold text-moss underline decoration-moss/60 underline-offset-4 transition-colors hover:text-moss-dark"
+            >
+              {activePromo.cta}
+            </button>
+          )}
         </div>
       </div>
     </header>

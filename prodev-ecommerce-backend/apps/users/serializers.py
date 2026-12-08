@@ -1,6 +1,9 @@
+from django.contrib.auth import authenticate, get_user_model
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from .models import User
+
+User = get_user_model()
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -25,9 +28,21 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
 class FlexibleTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
-        login_id = attrs.get(self.username_field, '')
-        if '@' in login_id:
-            user = User.objects.filter(email__iexact=login_id).first()
-            if user:
-                attrs[self.username_field] = getattr(user, self.username_field)
-        return super().validate(attrs)
+        login_id = (attrs.get(self.username_field) or '').strip()
+        password = attrs.get('password')
+
+        user = (
+            User.objects.filter(email__iexact=login_id).first()
+            if '@' in login_id
+            else User.objects.filter(username__iexact=login_id).first()
+        )
+
+        if not user or not user.check_password(password) or not user.is_active:
+            raise AuthenticationFailed(
+                'No active account found with the given credentials')
+
+        refresh = self.get_token(user)
+        return {
+            'refresh': str(refresh),
+            'access': str(refresh.access_token),
+        }

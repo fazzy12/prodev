@@ -1,10 +1,11 @@
 from decimal import Decimal
 from django.core.management.base import BaseCommand
 from apps.catalog.models import Category, HeroSlide, Product, PromoBanner
+from apps.orders.models import PaymentChannel, ShippingZone
 
 
 class Command(BaseCommand):
-    help = "Seeds Nature's Wig Shop real hair catalog with dynamic option groups."
+    help = "Seeds Nature's Wig Shop real hair catalog, shipping zones, and payment channels."
 
     def handle(self, *args, **options):
         categories_data = [
@@ -392,8 +393,289 @@ class Command(BaseCommand):
                 ),
             ])
 
+        shipping_zones_data = [
+            {
+                'name': 'Nigeria (Local Dispatch)',
+                'countries': [{'name': 'Nigeria', 'iso': 'NG'}],
+                'rate_up_to_2kg': 8000,
+                'rate_above_2kg': 12000,
+                'order': 0,
+            },
+            {
+                'name': 'UK & Ireland',
+                'countries': [
+                    {'name': 'United Kingdom', 'iso': 'GB'},
+                    {'name': 'Ireland', 'iso': 'IE'},
+                ],
+                'rate_up_to_2kg': 77300,
+                'rate_above_2kg': 101500,
+                'order': 1,
+            },
+            {
+                'name': 'USA & Canada',
+                'countries': [
+                    {'name': 'United States', 'iso': 'US'},
+                    {'name': 'Canada', 'iso': 'CA'},
+                ],
+                'rate_up_to_2kg': 99000,
+                'rate_above_2kg': 126800,
+                'order': 2,
+            },
+            {
+                'name': 'East & Southern Africa',
+                'countries': [
+                    {'name': 'South Africa', 'iso': 'ZA'},
+                    {'name': 'Namibia', 'iso': 'NA'},
+                    {'name': 'Angola', 'iso': 'AO'},
+                    {'name': 'Tanzania', 'iso': 'TZ'},
+                    {'name': 'Mozambique', 'iso': 'MZ'},
+                    {'name': 'Malawi', 'iso': 'MW'},
+                    {'name': 'Zambia', 'iso': 'ZM'},
+                    {'name': 'Botswana', 'iso': 'BW'},
+                    {'name': 'Algeria', 'iso': 'DZ'},
+                    {'name': 'Burundi', 'iso': 'BI'},
+                    {'name': 'Comoros', 'iso': 'KM'},
+                    {'name': 'Djibouti', 'iso': 'DJ'},
+                    {'name': 'Egypt', 'iso': 'EG'},
+                    {'name': 'Eritrea', 'iso': 'ER'},
+                    {'name': 'Ethiopia', 'iso': 'ET'},
+                    {'name': 'Eswatini', 'iso': 'SZ'},
+                    {'name': 'Kenya', 'iso': 'KE'},
+                    {'name': 'Lesotho', 'iso': 'LS'},
+                    {'name': 'Mauritius', 'iso': 'MU'},
+                    {'name': 'Rwanda', 'iso': 'RW'},
+                    {'name': 'Uganda', 'iso': 'UG'},
+                    {'name': 'Seychelles', 'iso': 'SC'},
+                ],
+                'rate_up_to_2kg': 98900,
+                'rate_above_2kg': 126300,
+                'order': 3,
+            },
+            {
+                'name': 'West & Central Africa',
+                'countries': [
+                    {'name': 'Ghana', 'iso': 'GH'},
+                    {'name': 'Cameroon', 'iso': 'CM'},
+                    {'name': 'Niger', 'iso': 'NE'},
+                    {'name': 'Benin Republic', 'iso': 'BJ'},
+                    {'name': 'Burkina Faso', 'iso': 'BF'},
+                    {'name': 'Cape Verde', 'iso': 'CV'},
+                    {'name': 'Central African Republic', 'iso': 'CF'},
+                    {'name': 'Chad', 'iso': 'TD'},
+                    {'name': 'Congo', 'iso': 'CG'},
+                    {'name': 'Congo DRC', 'iso': 'CD'},
+                    {'name': "Cote d'Ivoire", 'iso': 'CI'},
+                    {'name': 'Gabon', 'iso': 'GA'},
+                    {'name': 'Guinea-Bissau', 'iso': 'GW'},
+                    {'name': 'Liberia', 'iso': 'LR'},
+                    {'name': 'Senegal', 'iso': 'SN'},
+                    {'name': 'Sao Tome & Principe', 'iso': 'ST'},
+                ],
+                'rate_up_to_2kg': 89750,
+                'rate_above_2kg': 109700,
+                'order': 4,
+            },
+            {
+                'name': 'Europe',
+                'countries': [
+                    {'name': 'Poland', 'iso': 'PL'},
+                    {'name': 'Spain', 'iso': 'ES'},
+                    {'name': 'Italy', 'iso': 'IT'},
+                    {'name': 'Norway', 'iso': 'NO'},
+                    {'name': 'Germany', 'iso': 'DE'},
+                    {'name': 'Greece', 'iso': 'GR'},
+                    {'name': 'Cyprus', 'iso': 'CY'},
+                    {'name': 'Turkey', 'iso': 'TR'},
+                    {'name': 'Albania', 'iso': 'AL'},
+                    {'name': 'Austria', 'iso': 'AT'},
+                    {'name': 'Belgium', 'iso': 'BE'},
+                    {'name': 'Belarus', 'iso': 'BY'},
+                    {'name': 'Bulgaria', 'iso': 'BG'},
+                    {'name': 'Czech Republic', 'iso': 'CZ'},
+                    {'name': 'Denmark', 'iso': 'DK'},
+                    {'name': 'Estonia', 'iso': 'EE'},
+                    {'name': 'Finland', 'iso': 'FI'},
+                    {'name': 'France', 'iso': 'FR'},
+                    {'name': 'Hungary', 'iso': 'HU'},
+                    {'name': 'Iceland', 'iso': 'IS'},
+                    {'name': 'Kosovo', 'iso': 'XK'},
+                    {'name': 'Malta', 'iso': 'MT'},
+                    {'name': 'Latvia', 'iso': 'LV'},
+                    {'name': 'Lithuania', 'iso': 'LT'},
+                    {'name': 'Luxembourg', 'iso': 'LU'},
+                    {'name': 'Monaco', 'iso': 'MC'},
+                    {'name': 'North Macedonia', 'iso': 'MK'},
+                    {'name': 'Portugal', 'iso': 'PT'},
+                    {'name': 'Romania', 'iso': 'RO'},
+                    {'name': 'Serbia', 'iso': 'RS'},
+                    {'name': 'Slovenia', 'iso': 'SI'},
+                    {'name': 'Croatia', 'iso': 'HR'},
+                ],
+                'rate_up_to_2kg': 108700,
+                'rate_above_2kg': 141500,
+                'order': 5,
+            },
+            {
+                'name': 'Middle East',
+                'countries': [
+                    {'name': 'UAE (Dubai)', 'iso': 'AE'},
+                    {'name': 'Qatar', 'iso': 'QA'},
+                    {'name': 'Saudi Arabia', 'iso': 'SA'},
+                    {'name': 'Israel', 'iso': 'IL'},
+                    {'name': 'Oman', 'iso': 'OM'},
+                    {'name': 'Kuwait', 'iso': 'KW'},
+                    {'name': 'Bahrain', 'iso': 'BH'},
+                    {'name': 'Jordan', 'iso': 'JO'},
+                ],
+                'rate_up_to_2kg': 120400,
+                'rate_above_2kg': 155100,
+                'order': 6,
+            },
+            {
+                'name': 'Asia & Australia',
+                'countries': [
+                    {'name': 'China', 'iso': 'CN'},
+                    {'name': 'South Korea', 'iso': 'KR'},
+                    {'name': 'Japan', 'iso': 'JP'},
+                    {'name': 'India', 'iso': 'IN'},
+                    {'name': 'Armenia', 'iso': 'AM'},
+                    {'name': 'Australia', 'iso': 'AU'},
+                    {'name': 'Azerbaijan', 'iso': 'AZ'},
+                    {'name': 'Bangladesh', 'iso': 'BD'},
+                    {'name': 'Bhutan', 'iso': 'BT'},
+                    {'name': 'Brunei', 'iso': 'BN'},
+                    {'name': 'Indonesia', 'iso': 'ID'},
+                    {'name': 'Cambodia', 'iso': 'KH'},
+                    {'name': 'Georgia', 'iso': 'GE'},
+                    {'name': 'Kazakhstan', 'iso': 'KZ'},
+                    {'name': 'Macau', 'iso': 'MO'},
+                    {'name': 'Maldives', 'iso': 'MV'},
+                    {'name': 'Mongolia', 'iso': 'MN'},
+                    {'name': 'Nepal', 'iso': 'NP'},
+                    {'name': 'Pakistan', 'iso': 'PK'},
+                    {'name': 'Philippines', 'iso': 'PH'},
+                    {'name': 'Vietnam', 'iso': 'VN'},
+                    {'name': 'Singapore', 'iso': 'SG'},
+                    {'name': 'Uzbekistan', 'iso': 'UZ'},
+                ],
+                'rate_up_to_2kg': 132000,
+                'rate_above_2kg': 166800,
+                'order': 7,
+            },
+            {
+                'name': 'Caribbean & South America',
+                'countries': [
+                    {'name': 'Jamaica', 'iso': 'JM'},
+                    {'name': 'Brazil', 'iso': 'BR'},
+                    {'name': 'Virgin Islands (USA)', 'iso': 'VI'},
+                    {'name': 'Venezuela', 'iso': 'VE'},
+                    {'name': 'American Samoa', 'iso': 'AS'},
+                    {'name': 'Antigua & Barbuda', 'iso': 'AG'},
+                    {'name': 'Argentina', 'iso': 'AR'},
+                    {'name': 'Bolivia', 'iso': 'BO'},
+                    {'name': 'Chile', 'iso': 'CL'},
+                    {'name': 'Colombia', 'iso': 'CO'},
+                    {'name': 'Dominica', 'iso': 'DM'},
+                    {'name': 'Cuba', 'iso': 'CU'},
+                    {'name': 'Ecuador', 'iso': 'EC'},
+                    {'name': 'El Salvador', 'iso': 'SV'},
+                    {'name': 'Fiji', 'iso': 'FJ'},
+                    {'name': 'French Guiana', 'iso': 'GF'},
+                    {'name': 'Grenada', 'iso': 'GD'},
+                    {'name': 'Guyana', 'iso': 'GY'},
+                    {'name': 'Honduras', 'iso': 'HN'},
+                    {'name': 'Samoa', 'iso': 'WS'},
+                    {'name': 'Panama', 'iso': 'PA'},
+                    {'name': 'Paraguay', 'iso': 'PY'},
+                    {'name': 'St Kitts & Nevis', 'iso': 'KN'},
+                    {'name': 'St Lucia', 'iso': 'LC'},
+                    {'name': 'St Maarten', 'iso': 'SX'},
+                ],
+                'rate_up_to_2kg': 137500,
+                'rate_above_2kg': 182300,
+                'order': 8,
+            },
+        ]
+
+        # Remove older verbose-named zones if present so the new flag-enabled zones replace them cleanly
+        ShippingZone.objects.filter(name__icontains='0.5kg').delete()
+        ShippingZone.objects.filter(name__icontains='Namibia, Angola').delete()
+        ShippingZone.objects.filter(name__icontains='Cameroon, Niger').delete()
+        ShippingZone.objects.filter(name__icontains='Poland, Spain').delete()
+        ShippingZone.objects.filter(name__icontains='UAE Dubai').delete()
+        ShippingZone.objects.filter(
+            name__icontains='South Korea, Japan').delete()
+        ShippingZone.objects.filter(name__icontains='Jamaica, Brazil').delete()
+
+        for zone_data in shipping_zones_data:
+            zone, created = ShippingZone.objects.update_or_create(
+                name=zone_data['name'],
+                defaults={
+                    'countries': zone_data['countries'],
+                    'rate_up_to_2kg': zone_data['rate_up_to_2kg'],
+                    'rate_above_2kg': zone_data['rate_above_2kg'],
+                    'order': zone_data['order'],
+                    'is_active': True,
+                },
+            )
+            tag = 'Created' if created else 'Synced'
+            self.stdout.write(
+                f'[{tag}] ShippingZone: {zone.name} ({len(zone.countries)} countries)')
+
+        payment_channels_data = [
+            {
+                'name': 'Moniepoint Bank Transfer (NGN)',
+                'account_number_or_handle': '6473109740',
+                'instructions': 'Bank: Moniepoint · Account Number: 6473109740 · Account Name: Natures wigshop',
+                'order': 0,
+            },
+            {
+                'name': 'Fidelity Bank International Wire (SWIFT)',
+                'account_number_or_handle': '5601519697',
+                'instructions': 'Account Name: Natures Wigshop (Chisom Sylvia Ezenwegbu) · Account Number: 5601519697 · Bank: Fidelity Bank Nigeria · SWIFT: FIDTNGLA · Address: Federal Housing Estate 3-3 Onitsha, Anambra, Nigeria',
+                'order': 1,
+            },
+            {
+                'name': 'Western Union',
+                'account_number_or_handle': '6673235151',
+                'instructions': 'Receiver: Ezenwegbu Chisom · Fidelity Bank Account: 6673235151 · Nigeria',
+                'order': 2,
+            },
+            {
+                'name': 'MoneyGram',
+                'account_number_or_handle': '6673235151',
+                'instructions': 'Receiver: Chisom Sylvia Ezenwegbu · Fidelity Bank (6673235151) · Nigeria',
+                'order': 3,
+            },
+            {
+                'name': 'Sendwave',
+                'account_number_or_handle': '6473109740',
+                'instructions': 'Send directly to Moniepoint 6473109740 (Natures wigshop) or Fidelity Bank 6673235151 (Ezenwegbu Chisom)',
+                'order': 4,
+            },
+            {
+                'name': 'WorldRemit',
+                'account_number_or_handle': '6473109740',
+                'instructions': 'Send directly to Moniepoint 6473109740 (Natures wigshop) or Fidelity Bank 6673235151 (Ezenwegbu Chisom)',
+                'order': 5,
+            },
+        ]
+
+        for channel_data in payment_channels_data:
+            channel, created = PaymentChannel.objects.update_or_create(
+                name=channel_data['name'],
+                defaults={
+                    'account_number_or_handle': channel_data['account_number_or_handle'],
+                    'instructions': channel_data['instructions'],
+                    'order': channel_data['order'],
+                    'is_active': True,
+                },
+            )
+            tag = 'Created' if created else 'Synced'
+            self.stdout.write(f'[{tag}] PaymentChannel: {channel.name}')
+
         self.stdout.write(
             self.style.SUCCESS(
-                f'\nDone! Seeded {created_count} new items and synced Nature\'s Wig Shop catalog.'
+                f"\nDone! Seeded {created_count} new items and synced {len(shipping_zones_data)} shipping zones and {len(payment_channels_data)} payment channels."
             )
         )

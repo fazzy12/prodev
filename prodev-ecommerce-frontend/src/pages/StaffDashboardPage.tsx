@@ -22,6 +22,9 @@ import {
   Sparkles,
   AlertTriangle,
   Menu,
+  Globe,
+  CreditCard,
+  Save,
 } from "lucide-react";
 import axiosClient, { extractApiError } from "../api/axiosClient";
 import { useAppDispatch, useAppSelector } from "../store";
@@ -52,6 +55,53 @@ interface HeroItem {
   order: number;
 }
 
+interface OrderItemRecord {
+  id: string;
+  product_name: string;
+  selected_options: string;
+  unit_price_ngn: string | number;
+  weight_grams: number;
+  quantity: number;
+}
+
+interface OrderRecord {
+  id: string;
+  order_number: string;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string;
+  shipping_zone_label: string;
+  shipping_country: string;
+  shipping_address: string;
+  payment_method_label: string;
+  payment_reference: string;
+  total_weight_grams: number;
+  subtotal_ngn: string | number;
+  shipping_fee_ngn: string | number;
+  total_ngn: string | number;
+  status: string;
+  items: OrderItemRecord[];
+  created_at: string;
+}
+
+interface ShippingZoneRecord {
+  id: string;
+  name: string;
+  rate_up_to_2kg: string | number;
+  rate_above_2kg: string | number;
+  is_active: boolean;
+  order: number;
+}
+
+interface PaymentChannelRecord {
+  id: string;
+  name: string;
+  account_number_or_handle: string;
+  instructions: string;
+  is_active: boolean;
+  order: number;
+}
+
 type NavSection =
   | "home"
   | "upload"
@@ -76,10 +126,15 @@ const StaffDashboardPage: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Data State
+  // Core CMS Data State
   const [products, setProducts] = useState<Product[]>([]);
   const [promos, setPromos] = useState<PromoItem[]>([]);
   const [heroes, setHeroes] = useState<HeroItem[]>([]);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [shippingZones, setShippingZones] = useState<ShippingZoneRecord[]>([]);
+  const [paymentChannels, setPaymentChannels] = useState<
+    PaymentChannelRecord[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -99,7 +154,6 @@ const StaffDashboardPage: React.FC = () => {
     name: "",
     category: "",
     price: "",
-    currency: "NGN",
     stock_quantity: "10",
     weight_grams: "300",
     image_url: "",
@@ -108,13 +162,11 @@ const StaffDashboardPage: React.FC = () => {
     is_active: true,
   });
 
-  // Dynamic Option Groups State (100% staff-defined, zero hardcoded options)
+  // Dynamic Option Groups State (100% staff-defined)
   const [optionGroups, setOptionGroups] = useState<ProductOptionGroup[]>([]);
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupReplacesBase, setNewGroupReplacesBase] = useState(true);
   const [addingGroup, setAddingGroup] = useState(false);
-
-  // Per-group draft inputs for adding new choices
   const [choiceDrafts, setChoiceDrafts] = useState<
     Record<number, { label: string; price: string }>
   >({});
@@ -137,6 +189,31 @@ const StaffDashboardPage: React.FC = () => {
     image_url: "",
   });
 
+  // Settings CRUD State (Owner-editable Shipping Zones & Payment Channels)
+  const [newZone, setNewZone] = useState({
+    name: "",
+    rate_up_to_2kg: "",
+    rate_above_2kg: "",
+  });
+  const [zoneEdits, setZoneEdits] = useState<
+    Record<
+      string,
+      { name: string; rate_up_to_2kg: string; rate_above_2kg: string }
+    >
+  >({});
+
+  const [newChannel, setNewChannel] = useState({
+    name: "",
+    account_number_or_handle: "",
+    instructions: "",
+  });
+  const [channelEdits, setChannelEdits] = useState<
+    Record<
+      string,
+      { name: string; account_number_or_handle: string; instructions: string }
+    >
+  >({});
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3200);
@@ -158,14 +235,52 @@ const StaffDashboardPage: React.FC = () => {
     setLoading(true);
     try {
       dispatch(fetchCategories());
-      const [prodRes, promoRes, heroRes] = await Promise.all([
-        axiosClient.get("/catalog/products/?page_size=100"),
-        axiosClient.get("/catalog/promos/"),
-        axiosClient.get("/catalog/hero-slides/"),
-      ]);
+      const [prodRes, promoRes, heroRes, orderRes, zoneRes, chanRes] =
+        await Promise.all([
+          axiosClient.get("/catalog/products/?page_size=100"),
+          axiosClient.get("/catalog/promos/"),
+          axiosClient.get("/catalog/hero-slides/"),
+          axiosClient.get("/orders/"),
+          axiosClient.get("/shipping-zones/"),
+          axiosClient.get("/payment-channels/"),
+        ]);
+
       setProducts(prodRes.data.results || prodRes.data);
       setPromos(promoRes.data.results || promoRes.data);
       setHeroes(heroRes.data.results || heroRes.data);
+      setOrders(orderRes.data.results || orderRes.data);
+
+      const loadedZones: ShippingZoneRecord[] =
+        zoneRes.data.results || zoneRes.data;
+      setShippingZones(loadedZones);
+      const zMap: Record<
+        string,
+        { name: string; rate_up_to_2kg: string; rate_above_2kg: string }
+      > = {};
+      loadedZones.forEach((z) => {
+        zMap[z.id] = {
+          name: z.name,
+          rate_up_to_2kg: String(z.rate_up_to_2kg),
+          rate_above_2kg: String(z.rate_above_2kg),
+        };
+      });
+      setZoneEdits(zMap);
+
+      const loadedChannels: PaymentChannelRecord[] =
+        chanRes.data.results || chanRes.data;
+      setPaymentChannels(loadedChannels);
+      const cMap: Record<
+        string,
+        { name: string; account_number_or_handle: string; instructions: string }
+      > = {};
+      loadedChannels.forEach((c) => {
+        cMap[c.id] = {
+          name: c.name,
+          account_number_or_handle: c.account_number_or_handle,
+          instructions: c.instructions,
+        };
+      });
+      setChannelEdits(cMap);
     } catch (err) {
       showToast(extractApiError(err));
     } finally {
@@ -293,7 +408,11 @@ const StaffDashboardPage: React.FC = () => {
     [products],
   );
 
-  // Auto-calculate starting base price if a base-replacing option group has choices
+  const pendingOrdersCount = useMemo(
+    () => orders.filter((o) => o.status === "PENDING_VERIFICATION").length,
+    [orders],
+  );
+
   const computedStartingPrice = useMemo(() => {
     const baseGroup = optionGroups.find(
       (g) => g.replaces_base_price && g.choices.length > 0,
@@ -313,7 +432,6 @@ const StaffDashboardPage: React.FC = () => {
       name: "",
       category: categories[0]?.id || "",
       price: "",
-      currency: "NGN",
       stock_quantity: "10",
       weight_grams: "300",
       image_url: "",
@@ -333,7 +451,6 @@ const StaffDashboardPage: React.FC = () => {
       name: product.name,
       category: product.category,
       price: String(product.price),
-      currency: "NGN",
       stock_quantity: String(product.stock_quantity),
       weight_grams: String(product.weight_grams ?? 300),
       image_url: product.image_url || "",
@@ -508,13 +625,125 @@ const StaffDashboardPage: React.FC = () => {
     }
   };
 
+  // Orders Status Updater
+  const handleUpdateOrderStatus = async (
+    orderId: string,
+    nextStatus: string,
+  ) => {
+    try {
+      const res = await axiosClient.patch<OrderRecord>(`/orders/${orderId}/`, {
+        status: nextStatus,
+      });
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? res.data : o)));
+      showToast("Order status updated!");
+    } catch (err) {
+      showToast(extractApiError(err));
+    }
+  };
+
+  // Shipping Zone CRUD Handlers
+  const handleCreateShippingZone = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await axiosClient.post("/shipping-zones/", {
+        name: newZone.name.trim(),
+        rate_up_to_2kg: Number(newZone.rate_up_to_2kg),
+        rate_above_2kg: Number(newZone.rate_above_2kg),
+        is_active: true,
+        order: shippingZones.length,
+      });
+      setNewZone({ name: "", rate_up_to_2kg: "", rate_above_2kg: "" });
+      await loadAllCmsData();
+      showToast("Shipping zone added!");
+    } catch (err) {
+      showToast(extractApiError(err));
+    }
+  };
+
+  const handleSaveShippingZone = async (id: string) => {
+    const draft = zoneEdits[id];
+    if (!draft) return;
+    try {
+      await axiosClient.patch(`/shipping-zones/${id}/`, {
+        name: draft.name.trim(),
+        rate_up_to_2kg: Number(draft.rate_up_to_2kg),
+        rate_above_2kg: Number(draft.rate_above_2kg),
+      });
+      await loadAllCmsData();
+      showToast("Shipping rate updated!");
+    } catch (err) {
+      showToast(extractApiError(err));
+    }
+  };
+
+  const handleDeleteShippingZone = async (id: string) => {
+    if (!window.confirm("Remove this shipping zone?")) return;
+    try {
+      await axiosClient.delete(`/shipping-zones/${id}/`);
+      setShippingZones((prev) => prev.filter((z) => z.id !== id));
+      showToast("Shipping zone removed.");
+    } catch (err) {
+      showToast(extractApiError(err));
+    }
+  };
+
+  // Payment Channel CRUD Handlers
+  const handleCreatePaymentChannel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await axiosClient.post("/payment-channels/", {
+        name: newChannel.name.trim(),
+        account_number_or_handle: newChannel.account_number_or_handle.trim(),
+        instructions: newChannel.instructions.trim(),
+        is_active: true,
+        order: paymentChannels.length,
+      });
+      setNewChannel({
+        name: "",
+        account_number_or_handle: "",
+        instructions: "",
+      });
+      await loadAllCmsData();
+      showToast("Payment channel added!");
+    } catch (err) {
+      showToast(extractApiError(err));
+    }
+  };
+
+  const handleSavePaymentChannel = async (id: string) => {
+    const draft = channelEdits[id];
+    if (!draft) return;
+    try {
+      await axiosClient.patch(`/payment-channels/${id}/`, {
+        name: draft.name.trim(),
+        account_number_or_handle: draft.account_number_or_handle.trim(),
+        instructions: draft.instructions.trim(),
+      });
+      await loadAllCmsData();
+      showToast("Payment account updated!");
+    } catch (err) {
+      showToast(extractApiError(err));
+    }
+  };
+
+  const handleDeletePaymentChannel = async (id: string) => {
+    if (!window.confirm("Remove this payment channel?")) return;
+    try {
+      await axiosClient.delete(`/payment-channels/${id}/`);
+      setPaymentChannels((prev) => prev.filter((c) => c.id !== id));
+      showToast("Payment channel removed.");
+    } catch (err) {
+      showToast(extractApiError(err));
+    }
+  };
+
   const breadcrumbLabel: Record<NavSection, string> = {
     home: "Store Overview",
     upload: editingProduct ? "Edit Product" : "Product",
     inventory: "Product Catalog",
     marketing: "Storefront & Marketing",
-    orders: "Orders & Payments",
-    settings: "Store Settings",
+    orders: "Orders & Transfer Verification",
+    settings: "Shipping & Payment Settings",
   };
 
   const SidebarContent = () => (
@@ -694,8 +923,14 @@ const StaffDashboardPage: React.FC = () => {
               <ShoppingBag className="h-4 w-4 text-moss" />
               Orders
             </span>
-            <span className="rounded-md bg-ink/5 px-1.5 py-0.5 text-[10px] font-bold text-ink/50">
-              Soon
+            <span
+              className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
+                pendingOrdersCount > 0
+                  ? "bg-coral text-white"
+                  : "bg-mint text-moss-dark"
+              }`}
+            >
+              {orders.length}
             </span>
           </button>
         </nav>
@@ -719,7 +954,7 @@ const StaffDashboardPage: React.FC = () => {
           }`}
         >
           <Settings className="h-4 w-4 text-moss" />
-          Settings
+          Shipping &amp; Payments
         </button>
 
         <button
@@ -788,7 +1023,6 @@ const StaffDashboardPage: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-3">
-              {/* Quick Catalog Search */}
               <div className="relative hidden sm:block">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink/45" />
                 <input
@@ -814,7 +1048,6 @@ const StaffDashboardPage: React.FC = () => {
                 <ExternalLink className="h-3.5 w-3.5 text-moss" />
               </Link>
 
-              {/* Profile Badge */}
               {user && (
                 <div className="flex items-center gap-2.5 rounded-xl border border-ink/10 bg-[#F6F5F0]/70 px-3 py-1.5">
                   <div className="flex h-7 w-7 items-center justify-center rounded-full bg-moss text-[11px] font-extrabold text-white uppercase">
@@ -839,7 +1072,6 @@ const StaffDashboardPage: React.FC = () => {
           {/* WORKSPACE VIEW 1: UPLOAD / EDIT PRODUCT STUDIO */}
           {activeNav === "upload" && (
             <div className="flex-1 p-6 sm:p-8">
-              {/* Page Title & Action Buttons */}
               <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h1 className="text-2xl font-extrabold tracking-tight text-ink">
@@ -894,7 +1126,6 @@ const StaffDashboardPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Outer Studio Card */}
               <div className="rounded-2xl border border-ink/10 bg-[#F6F5F0]/45 p-5 sm:p-6">
                 <div className="mb-5">
                   <h2 className="text-[16px] font-extrabold text-ink">
@@ -908,12 +1139,11 @@ const StaffDashboardPage: React.FC = () => {
                   </p>
                 </div>
 
-                {/* Two-Column Form Grid */}
                 <form
                   onSubmit={(e) => handleSaveProduct(e, false)}
                   className="grid grid-cols-1 gap-6 lg:grid-cols-12"
                 >
-                  {/* LEFT COLUMN (7 cols): Name, Category, Description, Pricing, Weight & Stock */}
+                  {/* LEFT COLUMN (7 cols) */}
                   <div className="space-y-4 rounded-2xl border border-ink/10 bg-white p-5 lg:col-span-7">
                     <div>
                       <label className="block text-[12px] font-bold text-ink">
@@ -1220,7 +1450,6 @@ const StaffDashboardPage: React.FC = () => {
                         </button>
                       </div>
 
-                      {/* Create New Option Group Inline Form */}
                       {addingGroup && (
                         <div className="mt-3 space-y-2 rounded-xl border border-moss/30 bg-mint/25 p-3">
                           <input
@@ -1268,7 +1497,6 @@ const StaffDashboardPage: React.FC = () => {
                         </p>
                       )}
 
-                      {/* Render Each Dynamic Option Group Card */}
                       <div className="mt-3 space-y-3">
                         {optionGroups.map((group, gIdx) => {
                           const draft = choiceDrafts[gIdx] || {
@@ -1301,7 +1529,6 @@ const StaffDashboardPage: React.FC = () => {
                                 </button>
                               </div>
 
-                              {/* Choice Chips */}
                               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                 {group.choices.map((choice, cIdx) => (
                                   <span
@@ -1326,7 +1553,6 @@ const StaffDashboardPage: React.FC = () => {
                                 ))}
                               </div>
 
-                              {/* Add Choice Inputs */}
                               <div className="mt-2 flex items-center gap-1.5">
                                 <input
                                   type="text"
@@ -1396,7 +1622,6 @@ const StaffDashboardPage: React.FC = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  {/* Category Filter Dropdown */}
                   <div className="relative">
                     <select
                       value={selectedCategoryFilter}
@@ -1558,8 +1783,8 @@ const StaffDashboardPage: React.FC = () => {
                     Welcome back, {user?.username || "Owner"}
                   </h1>
                   <p className="mt-1 text-caption text-ink/60">
-                    Quick snapshot of Nature&apos;s Wig Shop inventory and
-                    active promotions.
+                    Quick snapshot of Nature&apos;s Wig Shop inventory, orders,
+                    and campaigns.
                   </p>
                 </div>
                 <button
@@ -1590,25 +1815,25 @@ const StaffDashboardPage: React.FC = () => {
 
                 <div className="rounded-2xl border border-ink/10 bg-[#F6F5F0]/60 p-5">
                   <p className="text-[11px] font-extrabold uppercase tracking-wider text-ink/50">
-                    Low Stock Alerts
+                    Pending Transfer Checks
                   </p>
                   <p className="mt-2 text-3xl font-extrabold text-coral">
-                    {lowStockProducts.length}
+                    {pendingOrdersCount}
                   </p>
                   <p className="mt-1 text-[12px] text-ink/60">
-                    Units with ≤ 3 left in stock
+                    {orders.length} total customer order(s)
                   </p>
                 </div>
 
                 <div className="rounded-2xl border border-ink/10 bg-[#F6F5F0]/60 p-5">
                   <p className="text-[11px] font-extrabold uppercase tracking-wider text-ink/50">
-                    Live Campaigns
+                    Low Stock Alerts
                   </p>
                   <p className="mt-2 text-3xl font-extrabold text-moss">
-                    {promos.length + heroes.length}
+                    {lowStockProducts.length}
                   </p>
                   <p className="mt-1 text-[12px] text-ink/60">
-                    {promos.length} ticker msgs · {heroes.length} hero banners
+                    Units with ≤ 3 left in stock
                   </p>
                 </div>
               </div>
@@ -1660,7 +1885,6 @@ const StaffDashboardPage: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                {/* Promo Ticker Card */}
                 <div className="rounded-2xl border border-ink/10 bg-[#F6F5F0]/50 p-5">
                   <h2 className="text-[15px] font-extrabold text-ink">
                     Top Promo Ticker Slides
@@ -1735,7 +1959,6 @@ const StaffDashboardPage: React.FC = () => {
                   </ul>
                 </div>
 
-                {/* Hero Slides Card */}
                 <div className="rounded-2xl border border-ink/10 bg-[#F6F5F0]/50 p-5">
                   <h2 className="text-[15px] font-extrabold text-ink">
                     Homepage Hero Banners
@@ -1860,57 +2083,448 @@ const StaffDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* WORKSPACE VIEW 5: ORDERS & PAYMENTS */}
+          {/* WORKSPACE VIEW 5: LIVE ORDERS & TRANSFER VERIFICATION */}
           {activeNav === "orders" && (
-            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-mint text-moss-dark">
-                <ShoppingBag className="h-6 w-6" />
+            <div className="flex-1 p-6 sm:p-8">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-extrabold tracking-tight text-ink">
+                    Orders &amp; Transfer Verification
+                  </h1>
+                  <p className="mt-1 text-caption text-ink/60">
+                    Verify incoming bank transfers and remittances, then update
+                    dispatch progress.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={loadAllCmsData}
+                  className="rounded-xl border border-ink/15 px-4 py-2 text-caption font-bold text-ink hover:bg-cream"
+                >
+                  Refresh Orders
+                </button>
               </div>
-              <h2 className="mt-4 text-lg font-extrabold text-ink">
-                Orders &amp; Remittance / Transfer Verification
-              </h2>
-              <p className="mt-1 max-w-md text-caption text-ink/60">
-                Ready for Phase 3: track Moniepoint, Fidelity SWIFT, Western
-                Union, MoneyGram, Sendwave, and WorldRemit orders right here.
-              </p>
+
+              {orders.length === 0 ? (
+                <div className="rounded-2xl border border-ink/10 bg-[#F6F5F0]/50 p-12 text-center">
+                  <p className="font-bold text-ink">No customer orders yet.</p>
+                  <p className="mt-1 text-caption text-ink/60">
+                    Orders placed from the shopping bag will appear here
+                    immediately.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-2xl border border-ink/10 bg-white">
+                  <table className="w-full text-left text-caption">
+                    <thead className="border-b border-ink/10 bg-[#F6F5F0] text-[11px] font-extrabold uppercase tracking-wider text-ink/60">
+                      <tr>
+                        <th className="px-4 py-3">Order</th>
+                        <th className="px-4 py-3">
+                          Customer &amp; Destination
+                        </th>
+                        <th className="px-4 py-3">Hair Units</th>
+                        <th className="px-4 py-3">Payment &amp; Ref</th>
+                        <th className="px-4 py-3">Total (₦)</th>
+                        <th className="px-4 py-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-ink/10">
+                      {orders.map((ord) => (
+                        <tr key={ord.id} className="hover:bg-[#F6F5F0]/40">
+                          <td className="px-4 py-3.5 font-extrabold text-moss">
+                            {ord.order_number}
+                            <span className="block text-[10px] font-semibold text-ink/50">
+                              {(ord.total_weight_grams / 1000).toFixed(2)} kg
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <p className="font-bold text-ink">
+                              {ord.customer_name}
+                            </p>
+                            <p className="text-[11px] text-ink/60">
+                              {ord.customer_phone} · {ord.customer_email}
+                            </p>
+                            <p className="mt-0.5 text-[11px] font-semibold text-ink/75">
+                              {ord.shipping_country} ({ord.shipping_zone_label})
+                            </p>
+                            <p className="text-[10px] text-ink/50">
+                              {ord.shipping_address}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            {ord.items?.map((it) => (
+                              <div key={it.id} className="mb-1 text-[11px]">
+                                <span className="font-bold">
+                                  {it.quantity}x {it.product_name}
+                                </span>
+                                {it.selected_options && (
+                                  <span className="block text-moss">
+                                    {it.selected_options}
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <span className="rounded-pill bg-mint px-2.5 py-0.5 text-[10px] font-extrabold text-moss-dark">
+                              {ord.payment_method_label}
+                            </span>
+                            <p className="mt-1 font-mono text-[11px] font-bold text-ink">
+                              {ord.payment_reference || "—"}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3.5 font-extrabold text-ink">
+                            ₦{Number(ord.total_ngn).toLocaleString("en-NG")}
+                            <span className="block text-[10px] font-normal text-ink/55">
+                              Ship: ₦
+                              {Number(ord.shipping_fee_ngn).toLocaleString(
+                                "en-NG",
+                              )}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <select
+                              value={ord.status}
+                              onChange={(e) =>
+                                handleUpdateOrderStatus(ord.id, e.target.value)
+                              }
+                              className="rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-[11px] font-bold text-ink"
+                            >
+                              <option value="PENDING_VERIFICATION">
+                                Pending Verification
+                              </option>
+                              <option value="CONFIRMED">
+                                Payment Confirmed
+                              </option>
+                              <option value="PROCESSING">
+                                In Production / Wigging
+                              </option>
+                              <option value="DISPATCHED">
+                                Dispatched via DHL
+                              </option>
+                              <option value="DELIVERED">Delivered</option>
+                              <option value="CANCELLED">Cancelled</option>
+                            </select>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 
-          {/* WORKSPACE VIEW 6: STORE SETTINGS */}
+          {/* WORKSPACE VIEW 6: OWNER-EDITABLE SHIPPING ZONES & PAYMENT CHANNELS */}
           {activeNav === "settings" && (
             <div className="flex-1 p-6 sm:p-8">
-              <h1 className="text-2xl font-extrabold tracking-tight text-ink">
-                Storefront &amp; Team Settings
-              </h1>
-              <p className="mt-1 text-caption text-ink/60">
-                Core configuration for Nature&apos;s Wig Shop global storefront.
-              </p>
+              <div className="mb-6">
+                <h1 className="text-2xl font-extrabold tracking-tight text-ink">
+                  Shipping Zones &amp; Payment Channels
+                </h1>
+                <p className="mt-1 text-caption text-ink/60">
+                  Update your international DHL weight rates and bank /
+                  remittance payout accounts live.
+                </p>
+              </div>
 
-              <div className="mt-6 max-w-xl space-y-4 rounded-2xl border border-ink/10 bg-[#F6F5F0]/50 p-5 text-caption">
-                <div className="flex items-center justify-between border-b border-ink/10 pb-3">
-                  <span className="font-bold text-ink">Brand Name</span>
-                  <span className="font-extrabold text-moss">
-                    Nature&apos;s Wig Shop
-                  </span>
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                {/* CARD 1: SHIPPING ZONES CRUD */}
+                <div className="rounded-2xl border border-ink/10 bg-[#F6F5F0]/50 p-5">
+                  <div className="flex items-center gap-2">
+                    <Globe className="h-4 w-4 text-moss" />
+                    <h2 className="text-[15px] font-extrabold text-ink">
+                      International &amp; Local Shipping Zones (₦)
+                    </h2>
+                  </div>
+
+                  {/* Add New Shipping Zone Form */}
+                  <form
+                    onSubmit={handleCreateShippingZone}
+                    className="mt-4 space-y-2.5 rounded-xl border border-ink/10 bg-white p-3.5"
+                  >
+                    <input
+                      type="text"
+                      required
+                      value={newZone.name}
+                      onChange={(e) =>
+                        setNewZone((z) => ({ ...z, name: e.target.value }))
+                      }
+                      placeholder="Zone name (e.g. UK & Ireland)"
+                      className="w-full rounded-lg border border-ink/15 px-3 py-2 text-caption font-semibold"
+                    />
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <input
+                        type="number"
+                        required
+                        min="0"
+                        value={newZone.rate_up_to_2kg}
+                        onChange={(e) =>
+                          setNewZone((z) => ({
+                            ...z,
+                            rate_up_to_2kg: e.target.value,
+                          }))
+                        }
+                        placeholder="0.5kg–2kg Rate (₦)"
+                        className="rounded-lg border border-ink/15 px-3 py-2 text-caption font-semibold"
+                      />
+                      <input
+                        type="number"
+                        required
+                        min="0"
+                        value={newZone.rate_above_2kg}
+                        onChange={(e) =>
+                          setNewZone((z) => ({
+                            ...z,
+                            rate_above_2kg: e.target.value,
+                          }))
+                        }
+                        placeholder="2.5kg+ Rate (₦)"
+                        className="rounded-lg border border-ink/15 px-3 py-2 text-caption font-semibold"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="w-full rounded-lg bg-moss py-2 text-caption font-bold text-white hover:bg-moss-dark"
+                    >
+                      + Add Shipping Zone
+                    </button>
+                  </form>
+
+                  {/* Editable Shipping Zones List */}
+                  <div className="mt-4 space-y-2.5">
+                    {shippingZones.map((zone) => {
+                      const draft = zoneEdits[zone.id] || {
+                        name: zone.name,
+                        rate_up_to_2kg: String(zone.rate_up_to_2kg),
+                        rate_above_2kg: String(zone.rate_above_2kg),
+                      };
+                      return (
+                        <div
+                          key={zone.id}
+                          className="rounded-xl border border-ink/10 bg-white p-3 text-caption"
+                        >
+                          <input
+                            type="text"
+                            value={draft.name}
+                            onChange={(e) =>
+                              setZoneEdits((prev) => ({
+                                ...prev,
+                                [zone.id]: { ...draft, name: e.target.value },
+                              }))
+                            }
+                            className="w-full rounded-lg border border-ink/10 bg-[#F6F5F0]/50 px-2.5 py-1.5 font-bold text-ink"
+                          />
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <div className="flex-1">
+                              <span className="block text-[10px] font-bold text-ink/50">
+                                0.5–2kg (₦)
+                              </span>
+                              <input
+                                type="number"
+                                value={draft.rate_up_to_2kg}
+                                onChange={(e) =>
+                                  setZoneEdits((prev) => ({
+                                    ...prev,
+                                    [zone.id]: {
+                                      ...draft,
+                                      rate_up_to_2kg: e.target.value,
+                                    },
+                                  }))
+                                }
+                                className="mt-0.5 w-full rounded-lg border border-ink/15 px-2.5 py-1 font-bold"
+                              />
+                            </div>
+                            <div className="flex-1">
+                              <span className="block text-[10px] font-bold text-ink/50">
+                                2.5kg+ (₦)
+                              </span>
+                              <input
+                                type="number"
+                                value={draft.rate_above_2kg}
+                                onChange={(e) =>
+                                  setZoneEdits((prev) => ({
+                                    ...prev,
+                                    [zone.id]: {
+                                      ...draft,
+                                      rate_above_2kg: e.target.value,
+                                    },
+                                  }))
+                                }
+                                className="mt-0.5 w-full rounded-lg border border-ink/15 px-2.5 py-1 font-bold"
+                              />
+                            </div>
+                            <div className="flex items-end gap-1.5 pt-3.5">
+                              <button
+                                type="button"
+                                onClick={() => handleSaveShippingZone(zone.id)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-mint px-2.5 py-1.5 text-[11px] font-bold text-moss-dark hover:bg-moss hover:text-white"
+                              >
+                                <Save className="h-3.5 w-3.5" />
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDeleteShippingZone(zone.id)
+                                }
+                                className="rounded-lg p-1.5 text-ink/45 hover:bg-coral/15 hover:text-coral"
+                                aria-label="Delete zone"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="flex items-center justify-between border-b border-ink/10 pb-3">
-                  <span className="font-bold text-ink">Store Currency</span>
-                  <span className="font-semibold text-ink/80">NGN (₦)</span>
-                </div>
-                <div className="flex items-center justify-between border-b border-ink/10 pb-3">
-                  <span className="font-bold text-ink">Payment Channels</span>
-                  <span className="font-semibold text-ink/80">
-                    Moniepoint · Fidelity SWIFT · Western Union · Sendwave ·
-                    WorldRemit
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-ink">Active Role</span>
-                  <span className="rounded-pill bg-mint px-3 py-1 text-[11px] font-extrabold text-moss-dark">
-                    {user?.is_superuser
-                      ? "Store Owner (Full Access)"
-                      : "Staff Editor"}
-                  </span>
+
+                {/* CARD 2: PAYMENT & REMITTANCE CHANNELS CRUD */}
+                <div className="rounded-2xl border border-ink/10 bg-[#F6F5F0]/50 p-5">
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="h-4 w-4 text-moss" />
+                    <h2 className="text-[15px] font-extrabold text-ink">
+                      Payment &amp; Remittance Accounts
+                    </h2>
+                  </div>
+
+                  {/* Add New Payment Channel Form */}
+                  <form
+                    onSubmit={handleCreatePaymentChannel}
+                    className="mt-4 space-y-2.5 rounded-xl border border-ink/10 bg-white p-3.5"
+                  >
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <input
+                        type="text"
+                        required
+                        value={newChannel.name}
+                        onChange={(e) =>
+                          setNewChannel((c) => ({ ...c, name: e.target.value }))
+                        }
+                        placeholder="Channel (e.g. Moniepoint)"
+                        className="rounded-lg border border-ink/15 px-3 py-2 text-caption font-semibold"
+                      />
+                      <input
+                        type="text"
+                        value={newChannel.account_number_or_handle}
+                        onChange={(e) =>
+                          setNewChannel((c) => ({
+                            ...c,
+                            account_number_or_handle: e.target.value,
+                          }))
+                        }
+                        placeholder="Account / Copyable ID"
+                        className="rounded-lg border border-ink/15 px-3 py-2 text-caption font-semibold"
+                      />
+                    </div>
+                    <textarea
+                      rows={2}
+                      required
+                      value={newChannel.instructions}
+                      onChange={(e) =>
+                        setNewChannel((c) => ({
+                          ...c,
+                          instructions: e.target.value,
+                        }))
+                      }
+                      placeholder="Full bank name, account name, SWIFT code, or remittance receiver instructions..."
+                      className="w-full rounded-lg border border-ink/15 px-3 py-2 text-caption"
+                    />
+                    <button
+                      type="submit"
+                      className="w-full rounded-lg bg-coral py-2 text-caption font-extrabold text-white"
+                    >
+                      + Add Payment Account
+                    </button>
+                  </form>
+
+                  {/* Editable Payment Channels List */}
+                  <div className="mt-4 space-y-2.5">
+                    {paymentChannels.map((channel) => {
+                      const draft = channelEdits[channel.id] || {
+                        name: channel.name,
+                        account_number_or_handle:
+                          channel.account_number_or_handle,
+                        instructions: channel.instructions,
+                      };
+                      return (
+                        <div
+                          key={channel.id}
+                          className="rounded-xl border border-ink/10 bg-white p-3 text-caption"
+                        >
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={draft.name}
+                              onChange={(e) =>
+                                setChannelEdits((prev) => ({
+                                  ...prev,
+                                  [channel.id]: {
+                                    ...draft,
+                                    name: e.target.value,
+                                  },
+                                }))
+                              }
+                              className="rounded-lg border border-ink/10 bg-[#F6F5F0]/50 px-2.5 py-1 font-bold text-ink"
+                            />
+                            <input
+                              type="text"
+                              value={draft.account_number_or_handle}
+                              onChange={(e) =>
+                                setChannelEdits((prev) => ({
+                                  ...prev,
+                                  [channel.id]: {
+                                    ...draft,
+                                    account_number_or_handle: e.target.value,
+                                  },
+                                }))
+                              }
+                              placeholder="Account / Handle"
+                              className="rounded-lg border border-ink/10 bg-[#F6F5F0]/50 px-2.5 py-1 font-mono font-bold text-moss"
+                            />
+                          </div>
+                          <textarea
+                            rows={2}
+                            value={draft.instructions}
+                            onChange={(e) =>
+                              setChannelEdits((prev) => ({
+                                ...prev,
+                                [channel.id]: {
+                                  ...draft,
+                                  instructions: e.target.value,
+                                },
+                              }))
+                            }
+                            className="mt-2 w-full rounded-lg border border-ink/15 px-2.5 py-1.5 text-[12px]"
+                          />
+                          <div className="mt-2 flex justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleSavePaymentChannel(channel.id)
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg bg-mint px-2.5 py-1 text-[11px] font-bold text-moss-dark hover:bg-moss hover:text-white"
+                            >
+                              <Save className="h-3.5 w-3.5" />
+                              Save Account
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleDeletePaymentChannel(channel.id)
+                              }
+                              className="rounded-lg p-1 text-ink/45 hover:bg-coral/15 hover:text-coral"
+                              aria-label="Delete payment channel"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>

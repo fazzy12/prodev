@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     # Local apps
     'apps.users',
     'apps.catalog',
+    'apps.orders',
 ]
 
 MIDDLEWARE = [

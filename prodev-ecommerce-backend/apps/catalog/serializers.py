@@ -17,6 +17,9 @@ class ProductSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(
         source='category.name', read_only=True
     )
+    category_slug = serializers.CharField(
+        source='category.slug', read_only=True
+    )
     is_in_stock = serializers.BooleanField(read_only=True)
 
     class Meta:
@@ -25,18 +28,29 @@ class ProductSerializer(serializers.ModelSerializer):
             'id',
             'category',
             'category_name',
+            'category_slug',
             'name',
             'slug',
             'description',
             'price',
             'stock_quantity',
+            'weight_grams',
+            'customization_options',
             'is_in_stock',
             'image_url',
             'is_active',
             'created_at',
+            'updated_at',
         ]
-        read_only_fields = ['id', 'slug',
-                            'category_name', 'is_in_stock', 'created_at']
+        read_only_fields = [
+            'id',
+            'slug',
+            'category_name',
+            'category_slug',
+            'is_in_stock',
+            'created_at',
+            'updated_at',
+        ]
 
 
 class PromoBannerSerializer(serializers.ModelSerializer):

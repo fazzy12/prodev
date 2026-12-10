@@ -3,7 +3,24 @@ export interface Category {
   name: string;
   slug: string;
   description: string;
-  created_at: string;
+  product_count?: number;
+  created_at?: string;
+}
+
+export interface OptionChoice {
+  label: string;
+  price: number;
+}
+
+export interface ProductOptionGroup {
+  name: string;
+  replaces_base_price?: boolean;
+  choices: OptionChoice[];
+}
+
+export interface ProductCustomizationOptions {
+  option_groups?: ProductOptionGroup[];
+  processing_note?: string;
 }
 
 export interface Product {
@@ -13,11 +30,14 @@ export interface Product {
   description: string;
   price: string; // DRF DecimalField serializes as string
   stock_quantity: number;
+  weight_grams?: number;
+  customization_options?: ProductCustomizationOptions;
   is_in_stock: boolean;
   image_url: string | null;
   category: string;
   category_name: string;
   category_slug: string;
+  is_active?: boolean;
   created_at: string;
   updated_at: string;
 }

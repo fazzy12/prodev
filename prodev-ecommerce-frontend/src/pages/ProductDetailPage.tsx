@@ -1,29 +1,34 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   CheckCircle2,
+  Clock,
   Flame,
   Minus,
   Plus,
+  Scale,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   Star,
   Truck,
   XCircle,
-} from 'lucide-react';
-import axiosClient, { extractApiError } from '../api/axiosClient';
-import type { Product } from '../types/product';
-import { useAppDispatch } from '../store';
-import { addToCart } from '../store/slices/cartSlice';
-import Navbar from '../components/layout/Navbar';
-import CartDrawer from '../components/layout/CartDrawer';
-import ErrorBanner from '../components/common/ErrorBanner';
+} from "lucide-react";
+import axiosClient, { extractApiError } from "../api/axiosClient";
+import type { OptionChoice, Product } from "../types/product";
+import { useAppDispatch } from "../store";
+import { addToCart } from "../store/slices/cartSlice";
+import Navbar from "../components/layout/Navbar";
+import CartDrawer from "../components/layout/CartDrawer";
+import ErrorBanner from "../components/common/ErrorBanner";
 import Footer from "../components/layout/Footer";
 
 const FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=1000&q=85';
+  "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=1000&q=85";
+
+const formatPrice = (amount: number) =>
+  `₦${Number(amount || 0).toLocaleString("en-NG")}`;
 
 const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -35,15 +40,31 @@ const ProductDetailPage: React.FC = () => {
   const [imgSrc, setImgSrc] = useState(FALLBACK_IMAGE);
   const [quantity, setQuantity] = useState(1);
 
+  // Dynamic map of groupName -> selected OptionChoice
+  const [selectedChoices, setSelectedChoices] = useState<
+    Record<string, OptionChoice>
+  >({});
+
   const loadProduct = async () => {
     if (!slug) return;
     setLoading(true);
     setError(null);
     try {
       const res = await axiosClient.get<Product>(`/products/${slug}/`);
-      setProduct(res.data);
-      setImgSrc(res.data.image_url || FALLBACK_IMAGE);
+      const data = res.data;
+      setProduct(data);
+      setImgSrc(data.image_url || FALLBACK_IMAGE);
       setQuantity(1);
+
+      // Default each dynamic option group to its first choice
+      const initialSelections: Record<string, OptionChoice> = {};
+      const groups = data.customization_options?.option_groups || [];
+      groups.forEach((group) => {
+        if (group.choices && group.choices.length > 0) {
+          initialSelections[group.name] = group.choices[0];
+        }
+      });
+      setSelectedChoices(initialSelections);
     } catch (err) {
       setError(extractApiError(err));
     } finally {
@@ -53,14 +74,63 @@ const ProductDetailPage: React.FC = () => {
 
   useEffect(() => {
     loadProduct();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }, [slug]);
+
+  const optionGroups = product?.customization_options?.option_groups || [];
+  const processingNote = product?.customization_options?.processing_note || "";
+
+  const calculatedUnitPrice = useMemo(() => {
+    if (!product) return 0;
+    let basePrice = Number(product.price);
+    let addOnTotal = 0;
+
+    optionGroups.forEach((group) => {
+      const chosen = selectedChoices[group.name];
+      if (!chosen) return;
+      if (group.replaces_base_price) {
+        basePrice = Number(chosen.price);
+      } else {
+        addOnTotal += Number(chosen.price);
+      }
+    });
+
+    return basePrice + addOnTotal;
+  }, [product, optionGroups, selectedChoices]);
+
+  // 300g per bundle; 1000g (1kg) when packaged as a constructed wig unit
+  const effectiveWeightGrams = useMemo(() => {
+    if (!product) return 300;
+    const baseWeight = product.weight_grams ?? 300;
+    if (baseWeight >= 1000) return baseWeight;
+    const hasPaidAddOn = optionGroups.some(
+      (g) =>
+        !g.replaces_base_price && (selectedChoices[g.name]?.price ?? 0) > 0,
+    );
+    return hasPaidAddOn ? 1000 : baseWeight;
+  }, [product, optionGroups, selectedChoices]);
 
   const handleAddToBag = () => {
     if (!product || !product.is_in_stock) return;
-    for (let i = 0; i < quantity; i++) {
-      dispatch(addToCart(product));
-    }
+    const summaryParts = optionGroups
+      .map((group) => {
+        const chosen = selectedChoices[group.name];
+        if (!chosen) return null;
+        if (!group.replaces_base_price && Number(chosen.price) === 0)
+          return null;
+        return `${group.name}: ${chosen.label}`;
+      })
+      .filter(Boolean) as string[];
+
+    dispatch(
+      addToCart({
+        product,
+        quantity,
+        unitPrice: calculatedUnitPrice,
+        weightGrams: effectiveWeightGrams,
+        selectedOptionsLabel: summaryParts.join(" · "),
+      }),
+    );
   };
 
   return (
@@ -116,7 +186,7 @@ const ProductDetailPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Right: Specifications, Quantity & Add to Bag */}
+            {/* Right: Specifications, Dynamic Customizer, Quantity & Add to Bag */}
             <div className="flex flex-col justify-between lg:col-span-6">
               <div>
                 {/* Category + Rating Row */}
@@ -141,16 +211,21 @@ const ProductDetailPage: React.FC = () => {
                   {product.name}
                 </h1>
 
-                {/* Price */}
-                <p className="mt-4 text-3xl font-extrabold text-moss">
-                  {new Intl.NumberFormat("en-US", {
-                    style: "currency",
-                    currency: "USD",
-                  }).format(Number(product.price))}
-                </p>
+                {/* Dynamic Price */}
+                <div className="mt-4 flex flex-wrap items-baseline gap-3">
+                  <p className="text-3xl font-extrabold text-moss">
+                    {formatPrice(calculatedUnitPrice)}
+                  </p>
+                  <span className="inline-flex items-center gap-1 rounded-pill bg-cream px-3 py-1 text-[11px] font-bold text-ink/75">
+                    <Scale className="h-3.5 w-3.5 text-moss" />
+                    {effectiveWeightGrams >= 1000
+                      ? "1.0 kg packaged wig"
+                      : `${effectiveWeightGrams}g`}
+                  </span>
+                </div>
 
                 {/* Stock Status Pill */}
-                <div className="mt-4">
+                <div className="mt-4 flex flex-wrap items-center gap-2">
                   {product.is_in_stock ? (
                     <span className="inline-flex items-center gap-1.5 rounded-pill bg-mint px-3.5 py-1 text-caption font-semibold text-moss-dark">
                       <CheckCircle2 className="h-4 w-4 text-moss" />
@@ -161,6 +236,13 @@ const ProductDetailPage: React.FC = () => {
                     <span className="inline-flex items-center gap-1.5 rounded-pill bg-coral/15 px-3.5 py-1 text-caption font-semibold text-coral">
                       <XCircle className="h-4 w-4" />
                       Currently Sold Out
+                    </span>
+                  )}
+
+                  {processingNote && (
+                    <span className="inline-flex items-center gap-1.5 rounded-pill bg-sun/30 px-3.5 py-1 text-caption font-bold text-ink">
+                      <Clock className="h-3.5 w-3.5 text-coral" />
+                      {processingNote}
                     </span>
                   )}
                 </div>
@@ -174,6 +256,72 @@ const ProductDetailPage: React.FC = () => {
                     {product.description}
                   </p>
                 </div>
+
+                {/* Dynamic Customer Customizer Groups (Rendered directly from API data) */}
+                {optionGroups.length > 0 && (
+                  <div className="mt-6 space-y-5 border-t border-ink/10 pt-6">
+                    {optionGroups.map((group) => {
+                      const activeChoice = selectedChoices[group.name];
+                      return (
+                        <div key={group.name}>
+                          <div className="flex items-center justify-between">
+                            <label className="text-caption font-extrabold uppercase tracking-wider text-ink">
+                              {group.name}
+                            </label>
+                            {activeChoice && (
+                              <span className="text-caption font-bold text-moss">
+                                {activeChoice.label} (
+                                {group.replaces_base_price
+                                  ? formatPrice(activeChoice.price)
+                                  : Number(activeChoice.price) > 0
+                                    ? `+${formatPrice(activeChoice.price)}`
+                                    : "Included"}
+                                )
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="mt-2.5 flex flex-wrap gap-2">
+                            {group.choices.map((choice) => {
+                              const isSelected =
+                                activeChoice?.label === choice.label;
+                              return (
+                                <button
+                                  key={choice.label}
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedChoices((prev) => ({
+                                      ...prev,
+                                      [group.name]: choice,
+                                    }))
+                                  }
+                                  className={`rounded-xl border px-3.5 py-2 text-caption font-bold transition-colors ${
+                                    isSelected
+                                      ? "border-moss bg-moss text-white shadow-xs"
+                                      : "border-ink/15 bg-cream/60 text-ink hover:border-moss hover:bg-mint/40"
+                                  }`}
+                                >
+                                  <span>{choice.label}</span>
+                                  <span
+                                    className={`ml-1.5 text-[11px] ${
+                                      isSelected ? "text-mint" : "text-ink/60"
+                                    }`}
+                                  >
+                                    {group.replaces_base_price
+                                      ? formatPrice(choice.price)
+                                      : Number(choice.price) > 0
+                                        ? `+${formatPrice(choice.price)}`
+                                        : "₦0"}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Quantity Selector + Add to Bag CTA */}
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -213,13 +361,13 @@ const ProductDetailPage: React.FC = () => {
                   >
                     <ShoppingBag className="h-5 w-5" />
                     {product.is_in_stock
-                      ? `Add to Bag · $${(Number(product.price) * quantity).toFixed(2)}`
+                      ? `Add to Bag · ${formatPrice(calculatedUnitPrice * quantity)}`
                       : "Currently Sold Out"}
                   </button>
                 </div>
               </div>
 
-              {/* Luxe Moss Guarantees */}
+              {/* Guarantees */}
               <div className="mt-8 grid grid-cols-1 gap-3 rounded-xl border border-ink/10 bg-cream p-4 sm:grid-cols-2">
                 <div className="flex items-start gap-2.5">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-moss" />
@@ -261,9 +409,11 @@ const ProductDetailPage: React.FC = () => {
                   <Truck className="mt-0.5 h-4 w-4 shrink-0 text-moss" />
                   <div className="text-caption">
                     <span className="block font-bold text-ink">
-                      Free Express Shipping
+                      Worldwide Express DHL
                     </span>
-                    <span className="text-ink/65">On all orders over $250</span>
+                    <span className="text-ink/65">
+                      UK, US, Canada, Africa, Europe &amp; UAE
+                    </span>
                   </div>
                 </div>
               </div>

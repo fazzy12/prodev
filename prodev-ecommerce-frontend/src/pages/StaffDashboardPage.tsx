@@ -27,7 +27,7 @@ import axiosClient, { extractApiError } from "../api/axiosClient";
 import { useAppDispatch, useAppSelector } from "../store";
 import { fetchCurrentStaff, logoutStaff } from "../store/slices/authSlice";
 import { fetchCategories } from "../store/slices/categoriesSlice";
-import type { Product } from "../types/product";
+import type { Product, ProductOptionGroup } from "../types/product";
 
 interface PromoItem {
   id: string;
@@ -59,9 +59,6 @@ type NavSection =
   | "marketing"
   | "orders"
   | "settings";
-
-const DEFAULT_LENGTHS = ['14"', '18"', '22"', '26"'];
-const DEFAULT_LACE_TYPES = ["13x4 HD Lace", "13x6 Deep HD", "5x5 Closure"];
 
 const StaffDashboardPage: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -102,21 +99,25 @@ const StaffDashboardPage: React.FC = () => {
     name: "",
     category: "",
     price: "",
-    currency: "USD",
+    currency: "NGN",
     stock_quantity: "10",
+    weight_grams: "300",
     image_url: "",
     description: "",
+    processing_note: "",
     is_active: true,
   });
 
-  // Interactive Variant Chips (Length & Lace Specs)
-  const [lengths, setLengths] = useState<string[]>(DEFAULT_LENGTHS);
-  const [newLength, setNewLength] = useState("");
-  const [addingLength, setAddingLength] = useState(false);
+  // Dynamic Option Groups State (100% staff-defined, zero hardcoded options)
+  const [optionGroups, setOptionGroups] = useState<ProductOptionGroup[]>([]);
+  const [newGroupName, setNewGroupName] = useState("");
+  const [newGroupReplacesBase, setNewGroupReplacesBase] = useState(true);
+  const [addingGroup, setAddingGroup] = useState(false);
 
-  const [laceTypes, setLaceTypes] = useState<string[]>(DEFAULT_LACE_TYPES);
-  const [newLace, setNewLace] = useState("");
-  const [addingLace, setAddingLace] = useState(false);
+  // Per-group draft inputs for adding new choices
+  const [choiceDrafts, setChoiceDrafts] = useState<
+    Record<number, { label: string; price: string }>
+  >({});
 
   // Marketing Forms State
   const [newPromo, setNewPromo] = useState({
@@ -127,7 +128,7 @@ const StaffDashboardPage: React.FC = () => {
 
   const [newHero, setNewHero] = useState({
     tab_label: "",
-    eyebrow: "LUXE MOSS HAIR · 100% RAW VIRGIN HAIR",
+    eyebrow: "NATURE'S WIG SHOP · 100% RAW VIRGIN HAIR",
     line1: "",
     line2: "",
     accent: "Naturally",
@@ -206,6 +207,65 @@ const StaffDashboardPage: React.FC = () => {
     }
   };
 
+  // Dynamic option group helpers
+  const handleAddOptionGroup = () => {
+    const name = newGroupName.trim();
+    if (!name) return;
+    setOptionGroups((prev) => [
+      ...prev,
+      {
+        name,
+        replaces_base_price: newGroupReplacesBase,
+        choices: [],
+      },
+    ]);
+    setNewGroupName("");
+    setNewGroupReplacesBase(false);
+    setAddingGroup(false);
+  };
+
+  const handleRemoveOptionGroup = (groupIdx: number) => {
+    setOptionGroups((prev) => prev.filter((_, idx) => idx !== groupIdx));
+  };
+
+  const handleAddChoiceToGroup = (groupIdx: number) => {
+    const draft = choiceDrafts[groupIdx];
+    if (!draft || !draft.label.trim() || draft.price === "") return;
+    const numericPrice = Number(draft.price);
+    if (Number.isNaN(numericPrice) || numericPrice < 0) return;
+
+    setOptionGroups((prev) =>
+      prev.map((group, idx) =>
+        idx === groupIdx
+          ? {
+              ...group,
+              choices: [
+                ...group.choices,
+                { label: draft.label.trim(), price: numericPrice },
+              ],
+            }
+          : group,
+      ),
+    );
+    setChoiceDrafts((prev) => ({
+      ...prev,
+      [groupIdx]: { label: "", price: "" },
+    }));
+  };
+
+  const handleRemoveChoiceFromGroup = (groupIdx: number, choiceIdx: number) => {
+    setOptionGroups((prev) =>
+      prev.map((group, idx) =>
+        idx === groupIdx
+          ? {
+              ...group,
+              choices: group.choices.filter((_, cIdx) => cIdx !== choiceIdx),
+            }
+          : group,
+      ),
+    );
+  };
+
   // Derived category counts for sidebar tree
   const categoryCounts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -233,19 +293,32 @@ const StaffDashboardPage: React.FC = () => {
     [products],
   );
 
+  // Auto-calculate starting base price if a base-replacing option group has choices
+  const computedStartingPrice = useMemo(() => {
+    const baseGroup = optionGroups.find(
+      (g) => g.replaces_base_price && g.choices.length > 0,
+    );
+    if (baseGroup) {
+      return Math.min(...baseGroup.choices.map((c) => Number(c.price)));
+    }
+    return Number(formData.price) || 0;
+  }, [optionGroups, formData.price]);
+
   const resetProductForm = () => {
     setEditingProduct(null);
     setFormError(null);
-    setLengths(DEFAULT_LENGTHS);
-    setLaceTypes(DEFAULT_LACE_TYPES);
+    setOptionGroups([]);
+    setChoiceDrafts({});
     setFormData({
       name: "",
       category: categories[0]?.id || "",
       price: "",
-      currency: "USD",
+      currency: "NGN",
       stock_quantity: "10",
+      weight_grams: "300",
       image_url: "",
       description: "",
+      processing_note: "",
       is_active: true,
     });
   };
@@ -253,14 +326,19 @@ const StaffDashboardPage: React.FC = () => {
   const startEditingProduct = (product: Product) => {
     setEditingProduct(product);
     setFormError(null);
+    const existingGroups = product.customization_options?.option_groups || [];
+    setOptionGroups(existingGroups);
+    setChoiceDrafts({});
     setFormData({
       name: product.name,
       category: product.category,
       price: String(product.price),
-      currency: "USD",
+      currency: "NGN",
       stock_quantity: String(product.stock_quantity),
+      weight_grams: String(product.weight_grams ?? 300),
       image_url: product.image_url || "",
       description: product.description || "",
+      processing_note: product.customization_options?.processing_note || "",
       is_active: true,
     });
     setActiveNav("upload");
@@ -305,31 +383,30 @@ const StaffDashboardPage: React.FC = () => {
     saveAsDraft = false,
   ) => {
     if (e) e.preventDefault();
-    if (!formData.name.trim() || !formData.category || !formData.price) {
-      setFormError("Please fill in Product Name, Category, and Pricing.");
+    if (!formData.name.trim() || !formData.category || !computedStartingPrice) {
+      setFormError(
+        "Please fill in Product Name, Category, and Pricing (or a base price option group).",
+      );
       return;
     }
 
     setSaving(true);
     setFormError(null);
     try {
-      const variantSummary =
-        lengths.length || laceTypes.length
-          ? `\n\nAvailable Lengths: ${lengths.join(", ")} | Lace Options: ${laceTypes.join(", ")}`
-          : "";
-
-      const cleanDesc = formData.description.includes("Available Lengths:")
-        ? formData.description
-        : `${formData.description.trim()}${variantSummary}`.trim();
-
+      const sanitizedGroups = optionGroups.filter((g) => g.choices.length > 0);
       const payload = {
         name: formData.name.trim(),
         category: formData.category,
-        price: Number(formData.price),
+        price: computedStartingPrice,
         stock_quantity: Number(formData.stock_quantity),
+        weight_grams: Number(formData.weight_grams) || 300,
         image_url: formData.image_url,
-        description: cleanDesc,
+        description: formData.description.trim(),
         is_active: !saveAsDraft,
+        customization_options: {
+          option_groups: sanitizedGroups,
+          processing_note: formData.processing_note.trim(),
+        },
       };
 
       if (editingProduct) {
@@ -360,7 +437,7 @@ const StaffDashboardPage: React.FC = () => {
   };
 
   const handleDeleteProduct = async (slug: string, name: string) => {
-    if (!window.confirm(`Remove "${name}" from Luxe Moss Hair?`)) return;
+    if (!window.confirm(`Remove "${name}" from Nature's Wig Shop?`)) return;
     try {
       await axiosClient.delete(`/catalog/products/${slug}/`);
       setProducts((prev) => prev.filter((p) => p.slug !== slug));
@@ -407,7 +484,7 @@ const StaffDashboardPage: React.FC = () => {
       setHeroes((prev) => [...prev, res.data]);
       setNewHero({
         tab_label: "",
-        eyebrow: "LUXE MOSS HAIR · 100% RAW VIRGIN HAIR",
+        eyebrow: "NATURE'S WIG SHOP · 100% RAW VIRGIN HAIR",
         line1: "",
         line2: "",
         accent: "Naturally",
@@ -771,8 +848,8 @@ const StaffDashboardPage: React.FC = () => {
                       : "Upload Product"}
                   </h1>
                   <p className="mt-1 text-caption text-ink/60">
-                    Seamlessly upload, manage, and publish hair units to Luxe
-                    Moss Hair.
+                    Seamlessly upload, manage, and publish hair units to
+                    Nature&apos;s Wig Shop.
                   </p>
                 </div>
 
@@ -836,7 +913,7 @@ const StaffDashboardPage: React.FC = () => {
                   onSubmit={(e) => handleSaveProduct(e, false)}
                   className="grid grid-cols-1 gap-6 lg:grid-cols-12"
                 >
-                  {/* LEFT COLUMN (7 cols): Name, Category, Description, Pricing, Stock */}
+                  {/* LEFT COLUMN (7 cols): Name, Category, Description, Pricing, Weight & Stock */}
                   <div className="space-y-4 rounded-2xl border border-ink/10 bg-white p-5 lg:col-span-7">
                     <div>
                       <label className="block text-[12px] font-bold text-ink">
@@ -849,7 +926,7 @@ const StaffDashboardPage: React.FC = () => {
                         onChange={(e) =>
                           setFormData((f) => ({ ...f, name: e.target.value }))
                         }
-                        placeholder='e.g. 24" RAW VIETNAMESE BODY WAVE 13X6 HD WIG'
+                        placeholder="e.g. EZIUZO COARSE 250% Density Ultra Full (300g) SDD"
                         className="mt-1.5 w-full rounded-xl border border-ink/15 bg-white px-3.5 py-2.5 text-[13px] font-medium text-ink focus:border-moss focus:outline-none"
                       />
                     </div>
@@ -876,7 +953,7 @@ const StaffDashboardPage: React.FC = () => {
                             type="text"
                             value={newCategoryName}
                             onChange={(e) => setNewCategoryName(e.target.value)}
-                            placeholder="e.g. HD Lace Front Wigs"
+                            placeholder="e.g. Lace Front Wigs"
                             className="flex-1 rounded-xl border border-moss bg-white px-3.5 py-2.5 text-[13px] font-medium text-ink focus:outline-none"
                           />
                           <button
@@ -944,40 +1021,62 @@ const StaffDashboardPage: React.FC = () => {
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                       <div>
                         <label className="block text-[12px] font-bold text-ink">
-                          Pricing
+                          Base Pricing (₦)
                         </label>
                         <div className="mt-1.5 flex overflow-hidden rounded-xl border border-ink/15 bg-white focus-within:border-moss">
                           <input
                             type="number"
-                            step="0.01"
+                            step="1"
                             min="1"
                             required
-                            value={formData.price}
+                            value={
+                              optionGroups.some(
+                                (g) =>
+                                  g.replaces_base_price && g.choices.length > 0,
+                              )
+                                ? computedStartingPrice
+                                : formData.price
+                            }
                             onChange={(e) =>
                               setFormData((f) => ({
                                 ...f,
                                 price: e.target.value,
                               }))
                             }
-                            placeholder="285.00"
+                            placeholder="382000"
                             className="w-full px-3.5 py-2.5 text-[13px] font-bold text-ink focus:outline-none"
                           />
-                          <select
-                            value={formData.currency}
+                          <span className="flex items-center border-l border-ink/10 bg-[#F6F5F0] px-2.5 text-[11px] font-bold text-ink/75">
+                            NGN
+                          </span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[12px] font-bold text-ink">
+                          Weight (grams)
+                        </label>
+                        <div className="mt-1.5 flex overflow-hidden rounded-xl border border-ink/15 bg-white focus-within:border-moss">
+                          <input
+                            type="number"
+                            min="50"
+                            step="50"
+                            required
+                            value={formData.weight_grams}
                             onChange={(e) =>
                               setFormData((f) => ({
                                 ...f,
-                                currency: e.target.value,
+                                weight_grams: e.target.value,
                               }))
                             }
-                            className="border-l border-ink/10 bg-[#F6F5F0] px-3 text-[12px] font-bold text-ink/75 focus:outline-none"
-                          >
-                            <option value="USD">USD ($)</option>
-                            <option value="NGN">NGN (₦)</option>
-                          </select>
+                            className="w-full px-3.5 py-2.5 text-[13px] font-bold text-ink focus:outline-none"
+                          />
+                          <span className="flex items-center border-l border-ink/10 bg-[#F6F5F0] px-2.5 text-[11px] font-bold text-ink/60">
+                            g
+                          </span>
                         </div>
                       </div>
 
@@ -999,15 +1098,33 @@ const StaffDashboardPage: React.FC = () => {
                             }
                             className="w-full px-3.5 py-2.5 text-[13px] font-bold text-ink focus:outline-none"
                           />
-                          <span className="flex items-center border-l border-ink/10 bg-[#F6F5F0] px-3 text-[12px] font-bold text-ink/60">
+                          <span className="flex items-center border-l border-ink/10 bg-[#F6F5F0] px-2.5 text-[11px] font-bold text-ink/60">
                             Units
                           </span>
                         </div>
                       </div>
                     </div>
+
+                    <div>
+                      <label className="block text-[12px] font-bold text-ink">
+                        Custom Production / Special Note (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.processing_note}
+                        onChange={(e) =>
+                          setFormData((f) => ({
+                            ...f,
+                            processing_note: e.target.value,
+                          }))
+                        }
+                        placeholder="e.g. Custom Pre-Order: Takes 6 weeks before dispatch"
+                        className="mt-1.5 w-full rounded-xl border border-ink/15 bg-white px-3.5 py-2 text-[12px] text-ink focus:border-moss focus:outline-none"
+                      />
+                    </div>
                   </div>
 
-                  {/* RIGHT COLUMN (5 cols): Drag-and-Drop Photo Zone + Hair Specs/Variants */}
+                  {/* RIGHT COLUMN (5 cols): Drag-and-Drop Photo Zone + Dynamic Customizer Builder */}
                   <div className="space-y-4 rounded-2xl border border-ink/10 bg-white p-5 lg:col-span-5">
                     <div>
                       <label className="block text-[12px] font-bold text-ink">
@@ -1087,136 +1204,172 @@ const StaffDashboardPage: React.FC = () => {
                       )}
                     </div>
 
-                    {/* Variant / Hair Specs Section */}
+                    {/* Dynamic Option Groups Builder (Staff-Defined) */}
                     <div className="border-t border-ink/10 pt-4">
                       <div className="flex items-center justify-between">
                         <span className="text-[13px] font-extrabold text-ink">
-                          Hair Variants &amp; Specs
+                          Hair Variants &amp; Price Options
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => setAddingGroup((v) => !v)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-mint px-2.5 py-1 text-[11px] font-extrabold text-moss-dark hover:bg-moss hover:text-white"
+                        >
+                          <Plus className="h-3 w-3" />
+                          Add Option Group
+                        </button>
                       </div>
 
-                      {/* Length Chips */}
-                      <div className="mt-3 rounded-xl bg-[#F6F5F0]/80 p-3">
-                        <p className="text-[11px] font-bold text-ink/65">
-                          Length
-                        </p>
-                        <div className="mt-2 flex flex-wrap items-center gap-2">
-                          {lengths.map((len) => (
-                            <span
-                              key={len}
-                              className="inline-flex items-center gap-2 rounded-lg border border-ink/10 bg-white px-2.5 py-1 text-[12px] font-bold text-ink shadow-2xs"
-                            >
-                              {len}
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setLengths((prev) =>
-                                    prev.filter((item) => item !== len),
-                                  )
-                                }
-                                className="text-ink/45 hover:text-coral"
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
-                            </span>
-                          ))}
-
-                          {addingLength ? (
-                            <div className="inline-flex items-center gap-1">
-                              <input
-                                type="text"
-                                value={newLength}
-                                onChange={(e) => setNewLength(e.target.value)}
-                                placeholder='28"'
-                                className="w-14 rounded-lg border border-moss bg-white px-2 py-1 text-[12px] font-bold"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (newLength.trim()) {
-                                    setLengths((p) => [...p, newLength.trim()]);
-                                    setNewLength("");
-                                  }
-                                  setAddingLength(false);
-                                }}
-                                className="rounded-lg bg-moss px-2 py-1 text-[11px] font-bold text-white"
-                              >
-                                Add
-                              </button>
-                            </div>
-                          ) : (
+                      {/* Create New Option Group Inline Form */}
+                      {addingGroup && (
+                        <div className="mt-3 space-y-2 rounded-xl border border-moss/30 bg-mint/25 p-3">
+                          <input
+                            type="text"
+                            value={newGroupName}
+                            onChange={(e) => setNewGroupName(e.target.value)}
+                            placeholder="Group title (e.g. Length, Closure Size, Wigging)"
+                            className="w-full rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-[12px] font-semibold"
+                          />
+                          <label className="flex items-center gap-2 text-[11px] font-semibold text-ink/80">
+                            <input
+                              type="checkbox"
+                              checked={newGroupReplacesBase}
+                              onChange={(e) =>
+                                setNewGroupReplacesBase(e.target.checked)
+                              }
+                            />
+                            Sets base price (unchecked = adds +₦ on top)
+                          </label>
+                          <div className="flex justify-end gap-2">
                             <button
                               type="button"
-                              onClick={() => setAddingLength(true)}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-ink/15 bg-white text-ink hover:bg-mint"
-                              aria-label="Add length"
+                              onClick={() => setAddingGroup(false)}
+                              className="rounded-lg px-2.5 py-1 text-[11px] font-bold text-ink/60"
                             >
-                              <Plus className="h-3.5 w-3.5" />
+                              Cancel
                             </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Lace Type Chips */}
-                      <div className="mt-3 rounded-xl bg-[#F6F5F0]/80 p-3">
-                        <p className="text-[11px] font-bold text-ink/65">
-                          Lace / Construction
-                        </p>
-                        <div className="mt-2 flex flex-wrap items-center gap-2">
-                          {laceTypes.map((lace) => (
-                            <span
-                              key={lace}
-                              className="inline-flex items-center gap-2 rounded-lg border border-ink/10 bg-white px-2.5 py-1 text-[12px] font-bold text-ink shadow-2xs"
-                            >
-                              {lace}
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setLaceTypes((prev) =>
-                                    prev.filter((item) => item !== lace),
-                                  )
-                                }
-                                className="text-ink/45 hover:text-coral"
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
-                            </span>
-                          ))}
-
-                          {addingLace ? (
-                            <div className="inline-flex items-center gap-1">
-                              <input
-                                type="text"
-                                value={newLace}
-                                onChange={(e) => setNewLace(e.target.value)}
-                                placeholder="360 Lace"
-                                className="w-24 rounded-lg border border-moss bg-white px-2 py-1 text-[12px] font-bold"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (newLace.trim()) {
-                                    setLaceTypes((p) => [...p, newLace.trim()]);
-                                    setNewLace("");
-                                  }
-                                  setAddingLace(false);
-                                }}
-                                className="rounded-lg bg-moss px-2 py-1 text-[11px] font-bold text-white"
-                              >
-                                Add
-                              </button>
-                            </div>
-                          ) : (
                             <button
                               type="button"
-                              onClick={() => setAddingLace(true)}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-ink/15 bg-white text-ink hover:bg-mint"
-                              aria-label="Add lace option"
+                              onClick={handleAddOptionGroup}
+                              className="rounded-lg bg-moss px-3 py-1 text-[11px] font-bold text-white"
                             >
-                              <Plus className="h-3.5 w-3.5" />
+                              Create Group
                             </button>
-                          )}
+                          </div>
                         </div>
+                      )}
+
+                      {optionGroups.length === 0 && !addingGroup && (
+                        <p className="mt-2.5 rounded-xl bg-[#F6F5F0]/80 p-3 text-[11px] text-ink/60">
+                          No option groups yet. Click{" "}
+                          <strong>+ Add Option Group</strong> to let customers
+                          customize Length, Closure Size, or Wigging styles with
+                          dynamic pricing.
+                        </p>
+                      )}
+
+                      {/* Render Each Dynamic Option Group Card */}
+                      <div className="mt-3 space-y-3">
+                        {optionGroups.map((group, gIdx) => {
+                          const draft = choiceDrafts[gIdx] || {
+                            label: "",
+                            price: "",
+                          };
+                          return (
+                            <div
+                              key={`${group.name}-${gIdx}`}
+                              className="rounded-xl bg-[#F6F5F0]/80 p-3"
+                            >
+                              <div className="flex items-center justify-between">
+                                <div>
+                                  <p className="text-[11px] font-extrabold text-ink">
+                                    {group.name}
+                                  </p>
+                                  <span className="text-[10px] font-semibold text-moss">
+                                    {group.replaces_base_price
+                                      ? "Base price by choice"
+                                      : "Add-on price (+₦)"}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveOptionGroup(gIdx)}
+                                  className="text-ink/45 hover:text-coral"
+                                  aria-label={`Remove ${group.name}`}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+
+                              {/* Choice Chips */}
+                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                {group.choices.map((choice, cIdx) => (
+                                  <span
+                                    key={`${choice.label}-${cIdx}`}
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-ink/10 bg-white px-2.5 py-1 text-[11px] font-bold text-ink shadow-2xs"
+                                  >
+                                    {choice.label} (
+                                    {group.replaces_base_price
+                                      ? `₦${Number(choice.price).toLocaleString()}`
+                                      : `+₦${Number(choice.price).toLocaleString()}`}
+                                    )
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleRemoveChoiceFromGroup(gIdx, cIdx)
+                                      }
+                                      className="text-ink/45 hover:text-coral"
+                                    >
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+
+                              {/* Add Choice Inputs */}
+                              <div className="mt-2 flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  value={draft.label}
+                                  onChange={(e) =>
+                                    setChoiceDrafts((prev) => ({
+                                      ...prev,
+                                      [gIdx]: {
+                                        ...draft,
+                                        label: e.target.value,
+                                      },
+                                    }))
+                                  }
+                                  placeholder='Option (e.g. 16" or 6x6)'
+                                  className="min-w-0 flex-1 rounded-lg border border-ink/15 bg-white px-2 py-1 text-[11px] font-semibold"
+                                />
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={draft.price}
+                                  onChange={(e) =>
+                                    setChoiceDrafts((prev) => ({
+                                      ...prev,
+                                      [gIdx]: {
+                                        ...draft,
+                                        price: e.target.value,
+                                      },
+                                    }))
+                                  }
+                                  placeholder="Price (₦)"
+                                  className="w-24 rounded-lg border border-ink/15 bg-white px-2 py-1 text-[11px] font-semibold"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleAddChoiceToGroup(gIdx)}
+                                  className="rounded-lg bg-moss px-2.5 py-1 text-[11px] font-bold text-white hover:bg-moss-dark"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
@@ -1308,7 +1461,7 @@ const StaffDashboardPage: React.FC = () => {
                         <tr>
                           <th className="px-5 py-3.5">Hair Unit</th>
                           <th className="px-5 py-3.5">Category</th>
-                          <th className="px-5 py-3.5">Price</th>
+                          <th className="px-5 py-3.5">From Price</th>
                           <th className="px-5 py-3.5">Stock</th>
                           <th className="px-5 py-3.5 text-right">Actions</th>
                         </tr>
@@ -1334,7 +1487,10 @@ const StaffDashboardPage: React.FC = () => {
                                     {product.name}
                                   </p>
                                   <p className="line-clamp-1 max-w-xs text-[11px] text-ink/55">
-                                    {product.description}
+                                    {product.customization_options
+                                      ?.option_groups?.length
+                                      ? `${product.customization_options.option_groups.length} custom option group(s) · ${product.weight_grams ?? 300}g`
+                                      : product.description}
                                   </p>
                                 </div>
                               </div>
@@ -1345,7 +1501,7 @@ const StaffDashboardPage: React.FC = () => {
                               </span>
                             </td>
                             <td className="px-5 py-3.5 font-extrabold text-ink">
-                              ${Number(product.price).toFixed(2)}
+                              ₦{Number(product.price).toLocaleString("en-NG")}
                             </td>
                             <td className="px-5 py-3.5">
                               {product.stock_quantity > 0 ? (
@@ -1402,8 +1558,8 @@ const StaffDashboardPage: React.FC = () => {
                     Welcome back, {user?.username || "Owner"}
                   </h1>
                   <p className="mt-1 text-caption text-ink/60">
-                    Quick snapshot of Luxe Moss Hair inventory and active
-                    promotions.
+                    Quick snapshot of Nature&apos;s Wig Shop inventory and
+                    active promotions.
                   </p>
                 </div>
                 <button
@@ -1517,7 +1673,7 @@ const StaffDashboardPage: React.FC = () => {
                       onChange={(e) =>
                         setNewPromo((p) => ({ ...p, text: e.target.value }))
                       }
-                      placeholder="e.g. Free DHL Express Shipping on Orders Over $300"
+                      placeholder="e.g. Worldwide DHL Express Shipping from Onitsha & Lagos"
                       className="w-full rounded-xl border border-ink/15 bg-white px-3.5 py-2.5 text-caption"
                     />
                     <div className="grid grid-cols-2 gap-3">
@@ -1596,7 +1752,7 @@ const StaffDashboardPage: React.FC = () => {
                             tab_label: e.target.value,
                           }))
                         }
-                        placeholder="Tab label (e.g. HD Wigs)"
+                        placeholder="Tab label (e.g. Wig Ada)"
                         className="rounded-xl border border-ink/15 bg-white px-3.5 py-2 text-caption"
                       />
                       <input
@@ -1711,11 +1867,11 @@ const StaffDashboardPage: React.FC = () => {
                 <ShoppingBag className="h-6 w-6" />
               </div>
               <h2 className="mt-4 text-lg font-extrabold text-ink">
-                Orders &amp; Paystack / Card Transactions
+                Orders &amp; Remittance / Transfer Verification
               </h2>
               <p className="mt-1 max-w-md text-caption text-ink/60">
-                Ready for Phase 2: track Paystack, Verve, Visa, and Mastercard
-                checkouts alongside international DHL/FedEx waybills right here.
+                Ready for Phase 3: track Moniepoint, Fidelity SWIFT, Western
+                Union, MoneyGram, Sendwave, and WorldRemit orders right here.
               </p>
             </div>
           )}
@@ -1727,28 +1883,25 @@ const StaffDashboardPage: React.FC = () => {
                 Storefront &amp; Team Settings
               </h1>
               <p className="mt-1 text-caption text-ink/60">
-                Core configuration for Luxe Moss Hair global storefront.
+                Core configuration for Nature&apos;s Wig Shop global storefront.
               </p>
 
               <div className="mt-6 max-w-xl space-y-4 rounded-2xl border border-ink/10 bg-[#F6F5F0]/50 p-5 text-caption">
                 <div className="flex items-center justify-between border-b border-ink/10 pb-3">
                   <span className="font-bold text-ink">Brand Name</span>
                   <span className="font-extrabold text-moss">
-                    Luxe Moss Hair
+                    Nature&apos;s Wig Shop
                   </span>
                 </div>
                 <div className="flex items-center justify-between border-b border-ink/10 pb-3">
-                  <span className="font-bold text-ink">
-                    Supported Currencies
-                  </span>
-                  <span className="font-semibold text-ink/80">
-                    USD ($) · NGN (₦)
-                  </span>
+                  <span className="font-bold text-ink">Store Currency</span>
+                  <span className="font-semibold text-ink/80">NGN (₦)</span>
                 </div>
                 <div className="flex items-center justify-between border-b border-ink/10 pb-3">
-                  <span className="font-bold text-ink">Payment Gateways</span>
+                  <span className="font-bold text-ink">Payment Channels</span>
                   <span className="font-semibold text-ink/80">
-                    Paystack · Verve · Visa · Mastercard
+                    Moniepoint · Fidelity SWIFT · Western Union · Sendwave ·
+                    WorldRemit
                   </span>
                 </div>
                 <div className="flex items-center justify-between">

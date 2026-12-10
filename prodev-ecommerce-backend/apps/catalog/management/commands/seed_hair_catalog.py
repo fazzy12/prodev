@@ -1,32 +1,28 @@
 from decimal import Decimal
 from django.core.management.base import BaseCommand
-from apps.catalog.models import Category, Product
+from apps.catalog.models import Category, HeroSlide, Product, PromoBanner
 
 
 class Command(BaseCommand):
-    help = 'Seeds the database with realistic hair extension categories and products'
+    help = "Seeds Nature's Wig Shop real hair catalog with dynamic option groups."
 
     def handle(self, *args, **options):
         categories_data = [
             {
-                'name': 'Lace Front Wigs',
-                'description': 'Pre-plucked 13x4 and 13x6 HD transparent lace wigs in 100% virgin human hair.',
+                'name': 'Raw Hair Bundles',
+                'description': '300g single-donor ultra-full raw hair bundles.',
             },
             {
-                'name': 'Raw Hair Bundles',
-                'description': 'Single-donor, unprocessed raw Vietnamese, Burmese, and Cambodian hair bundles.',
+                'name': 'Lace Front Wigs',
+                'description': 'Custom-constructed & ready-to-wear HD lace wigs (1kg packaged).',
             },
             {
                 'name': 'HD Closures & Frontals',
-                'description': 'Ultra-thin 5x5, 6x6, and 13x4 melt-ready Swiss & HD lace closures and frontals.',
+                'description': '2x6 through 12x6 closures, frontals, 360 and full lace options.',
             },
             {
-                'name': 'Clip-In Extensions',
-                'description': 'Seamless, double-drawn PU and lace weft clip-in sets for instant volume and length.',
-            },
-            {
-                'name': 'Hair Care & Styling',
-                'description': 'Sulfate-free hydrating shampoos, lace melt sprays, edge controls, and thermal serums.',
+                'name': 'Ponytails & Kids',
+                'description': '150g 4c draw-string ponytails and custom child kinky units.',
             },
         ]
 
@@ -40,167 +36,364 @@ class Command(BaseCommand):
             status = 'Created' if created else 'Exists'
             self.stdout.write(f'[{status}] Category: {category.name}')
 
+        standard_closures = [
+            {'label': 'Bundles Only (No Closure)', 'price': 0},
+            {'label': '2x6 Closure', 'price': 80000},
+            {'label': '6x6 Closure', 'price': 95000},
+            {'label': '7x6 Closure', 'price': 105000},
+            {'label': '8x6 Closure', 'price': 115000},
+            {'label': '9x6 Closure', 'price': 135000},
+            {'label': '12x6 Closure', 'price': 150000},
+            {'label': 'Frontal', 'price': 150000},
+            {'label': '360 Unit', 'price': 450000},
+            {'label': 'Full Lace', 'price': 500000},
+        ]
+
+        standard_wigging = [
+            {'label': 'Raw Hair Only (No Wigging)', 'price': 0},
+            {'label': 'Normal Wigging with Closure', 'price': 25000},
+            {'label': 'Wigging with Frontal', 'price': 30000},
+            {'label': 'V-Part Wigging', 'price': 55000},
+            {'label': 'Half Wigging', 'price': 55000},
+            {'label': 'Layering', 'price': 25000},
+            {'label': 'Coloring (16")', 'price': 70000},
+            {'label': 'Coloring (26")', 'price': 180000},
+        ]
+
+        ada_wigging = [
+            {'label': 'Raw Hair Only (No Wigging)', 'price': 0},
+            {'label': 'Normal Wigging with Closure', 'price': 25000},
+            {'label': 'Wigging with Frontal', 'price': 30000},
+            {'label': 'V-Part Wigging', 'price': 55000},
+            {'label': 'Half Wigging (Ada)', 'price': 70000},
+            {'label': 'Layering', 'price': 25000},
+            {'label': 'Coloring (16")', 'price': 70000},
+            {'label': 'Coloring (26")', 'price': 180000},
+        ]
+
+        aku_lengths = [
+            {'label': '10"', 'price': 362000},
+            {'label': '12"', 'price': 392000},
+            {'label': '14"', 'price': 421000},
+            {'label': '16"', 'price': 441000},
+            {'label': '18"', 'price': 480000},
+            {'label': '20"', 'price': 556000},
+            {'label': '22"', 'price': 630000},
+            {'label': '24"', 'price': 690000},
+            {'label': '26"', 'price': 749000},
+        ]
+
+        ifechukwu_lengths = [
+            {'label': item['label'], 'price': item['price'] + 25000}
+            for item in aku_lengths
+        ]
+
         products_data = [
-            # 1. Lace Front Wigs (4 products)
-            {
-                'category': 'Lace Front Wigs',
-                'name': '24-Inch Body Wave 13x4 HD Lace Front Wig (180% Density)',
-                'description': 'Luxurious 24-inch Brazilian Body Wave 13x4 HD lace wig with pre-plucked hairline, bleached knots, and adjustable elastic band. Holds curls effortlessly.',
-                'price': Decimal('285.00'),
-                'stock_quantity': 14,
-                'image_url': 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=80',
-            },
-            {
-                'category': 'Lace Front Wigs',
-                'name': '28-Inch Bone Straight 13x6 Transparent Lace Wig (200% Density)',
-                'description': 'Silky, bone-straight 28-inch raw Vietnamese 13x6 deep-part lace front wig. Zero tangling, natural luster, and flat-iron ready.',
-                'price': Decimal('360.00'),
-                'stock_quantity': 7,
-                'image_url': 'https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&w=800&q=80',
-            },
-            {
-                'category': 'Lace Front Wigs',
-                'name': '14-Inch Blunt Cut Bob 13x4 Lace Wig (150% Density)',
-                'description': 'Chic, razor-sharp 14-inch jet-black blunt bob with undetectable HD lace parting and glueless ear-to-ear fit.',
-                'price': Decimal('175.00'),
-                'stock_quantity': 22,
-                'image_url': 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=800&q=80',
-            },
-            {
-                'category': 'Lace Front Wigs',
-                'name': '26-Inch Water Wave Glueless 5x5 Closure Wig (200% Density)',
-                'description': 'Defined 26-inch wet-and-wavy water wave curls with beginner-friendly 5x5 pre-cut HD lace closure. No glue required.',
-                'price': Decimal('310.00'),
-                'stock_quantity': 0,  # Out-of-stock item for testing in_stock filter
-                'image_url': 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?auto=format&fit=crop&w=800&q=80',
-            },
-
-            # 2. Raw Hair Bundles (4 products)
             {
                 'category': 'Raw Hair Bundles',
-                'name': '22-Inch Raw Burmese Curly Bundles (3-Bundle Deal)',
-                'description': 'Three full 100g bundles of 22-inch authentic raw Burmese tight curls. Double-machine wefted to prevent shedding and frizz.',
-                'price': Decimal('240.00'),
-                'stock_quantity': 18,
-                'image_url': 'https://images.unsplash.com/photo-1595476108010-b4d1f102b1b1?auto=format&fit=crop&w=800&q=80',
+                'name': 'EZIUZO COARSE 250% Density Ultra Full (300g) SDD',
+                'description': 'Signature EziUzo Coarse 250% density ultra-full 300g Super Double Drawn (SDD) raw hair. Thick from weft to tip and blends seamlessly with Afro-textured hair.',
+                'price': Decimal('382000.00'),
+                'stock_quantity': 15,
+                'weight_grams': 300,
+                'image_url': 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=900&q=85',
+                'customization_options': {
+                    'option_groups': [
+                        {
+                            'name': 'Length',
+                            'replaces_base_price': True,
+                            'choices': [
+                                {'label': '10"', 'price': 382000},
+                                {'label': '12"', 'price': 412000},
+                                {'label': '14"', 'price': 431000},
+                                {'label': '16"', 'price': 465000},
+                                {'label': '18"', 'price': 516000},
+                                {'label': '20"', 'price': 680000},
+                                {'label': '22"', 'price': 695000},
+                                {'label': '24"', 'price': 883000},
+                                {'label': '26"', 'price': 890000},
+                            ],
+                        },
+                        {
+                            'name': 'Closure / Lace Size',
+                            'replaces_base_price': False,
+                            'choices': standard_closures,
+                        },
+                        {
+                            'name': 'Wigging & Styling',
+                            'replaces_base_price': False,
+                            'choices': standard_wigging,
+                        },
+                    ],
+                },
             },
             {
                 'category': 'Raw Hair Bundles',
-                'name': '18-Inch Raw Cambodian Natural Straight Single Bundle',
-                'description': 'One 100g bundle of 18-inch coarse-textured raw Cambodian straight hair that blends seamlessly with pressed natural hair.',
-                'price': Decimal('95.00'),
-                'stock_quantity': 30,
-                'image_url': 'https://images.unsplash.com/photo-1562322140-8baeececf3df?auto=format&fit=crop&w=800&q=80',
-            },
-            {
-                'category': 'Raw Hair Bundles',
-                'name': '26-Inch Virgin Peruvian Deep Wave Bundles (3-Pack)',
-                'description': 'Bouncy, voluminous 26-inch Peruvian Deep Wave bundles with thick ends from root to tip. Can be lifted to #613 honey blonde.',
-                'price': Decimal('265.00'),
-                'stock_quantity': 9,
-                'image_url': 'https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?auto=format&fit=crop&w=800&q=80',
-            },
-            {
-                'category': 'Raw Hair Bundles',
-                'name': '30-Inch Luxury Raw Vietnamese Straight Bundles (4-Pack)',
-                'description': 'Statement 30-inch extra-long raw Vietnamese straight bundles (400g total). Glass-hair shine and cuticle-aligned durability.',
-                'price': Decimal('420.00'),
-                'stock_quantity': 4,
-                'image_url': 'https://images.unsplash.com/photo-1605497788044-5a32c7078486?auto=format&fit=crop&w=800&q=80',
-            },
-
-            # 3. HD Closures & Frontals (2 products)
-            {
-                'category': 'HD Closures & Frontals',
-                'name': '20-Inch 5x5 HD Lace Closure - Body Wave',
-                'description': 'Film-grade 0.10mm 5x5 HD lace closure in 20-inch Body Wave. Melts invisibly into all skin tones with zero gray cast.',
-                'price': Decimal('115.00'),
-                'stock_quantity': 19,
-                'image_url': 'https://images.unsplash.com/photo-1522337660859-02fbefca4702?auto=format&fit=crop&w=800&q=80',
-            },
-            {
-                'category': 'HD Closures & Frontals',
-                'name': '22-Inch 13x4 Ear-to-Ear HD Lace Frontal - Straight',
-                'description': 'Full-perimeter 13x4 HD lace frontal in 22-inch silky straight texture for versatile half-up half-down and ponytail styles.',
-                'price': Decimal('145.00'),
-                'stock_quantity': 0,  # Out-of-stock item
-                'image_url': 'https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?auto=format&fit=crop&w=800&q=80',
-            },
-
-            # 4. Clip-In Extensions (2 products)
-            {
-                'category': 'Clip-In Extensions',
-                'name': '20-Inch Seamless Kinky Straight Clip-In Set (160g, 9 Pieces)',
-                'description': 'Ultra-flat silicone-weft 20-inch Kinky Straight clip-ins engineered to match blow-dried 3C–4C natural textures.',
-                'price': Decimal('155.00'),
+                'name': 'Wig Ada (Virgin) / Soft 4b/4c 250% Density Ultra Thick (300g)',
+                'description': 'Bestselling Wig Ada Virgin Soft 4b/4c texture in 250% ultra-thick 300g density. Trending video spec: 24" with 7x6 closure.',
+                'price': Decimal('403000.00'),
                 'stock_quantity': 12,
-                'image_url': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80',
+                'weight_grams': 300,
+                'image_url': 'https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&w=900&q=85',
+                'customization_options': {
+                    'processing_note': 'Trending Video Spec: 24" with 7x6 Closure',
+                    'option_groups': [
+                        {
+                            'name': 'Length',
+                            'replaces_base_price': True,
+                            'choices': [
+                                {'label': '8"', 'price': 403000},
+                                {'label': '10"', 'price': 433000},
+                                {'label': '12"', 'price': 477000},
+                                {'label': '14"', 'price': 512000},
+                                {'label': '16"', 'price': 556000},
+                                {'label': '18"', 'price': 665000},
+                                {'label': '20"', 'price': 750000},
+                                {'label': '22"', 'price': 790000},
+                                {'label': '24"', 'price': 943000},
+                            ],
+                        },
+                        {
+                            'name': 'Closure / Lace Size',
+                            'replaces_base_price': False,
+                            'choices': standard_closures,
+                        },
+                        {
+                            'name': 'Wigging & Styling',
+                            'replaces_base_price': False,
+                            'choices': ada_wigging,
+                        },
+                    ],
+                },
             },
             {
-                'category': 'Clip-In Extensions',
-                'name': '18-Inch Honey Blonde (#27) Body Wave Clip-Ins (140g)',
-                'description': 'Sun-kissed #27 honey blonde 18-inch Body Wave 7-piece clip-in set with silicone-lined non-slip stainless clips.',
-                'price': Decimal('135.00'),
-                'stock_quantity': 11,
-                'image_url': 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80',
+                'category': 'Raw Hair Bundles',
+                'name': 'Wig Ada / 4c / New Soft 4b 200% Density (Double Drawn) (300g)',
+                'description': 'Full-bodied 200% density double-drawn 300g bundles in Wig Ada, 4c, or New Soft 4b textures up to 30 inches.',
+                'price': Decimal('398000.00'),
+                'stock_quantity': 14,
+                'weight_grams': 300,
+                'image_url': 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?auto=format&fit=crop&w=900&q=85',
+                'customization_options': {
+                    'option_groups': [
+                        {
+                            'name': 'Length',
+                            'replaces_base_price': True,
+                            'choices': [
+                                {'label': '12"', 'price': 398000},
+                                {'label': '14"', 'price': 431000},
+                                {'label': '16"', 'price': 451000},
+                                {'label': '18"', 'price': 531000},
+                                {'label': '20"', 'price': 681000},
+                                {'label': '22"', 'price': 715000},
+                                {'label': '24"', 'price': 745000},
+                                {'label': '26"', 'price': 785000},
+                                {'label': '28"', 'price': 824000},
+                                {'label': '30"', 'price': 854000},
+                            ],
+                        },
+                        {
+                            'name': 'Closure / Lace Size',
+                            'replaces_base_price': False,
+                            'choices': standard_closures,
+                        },
+                        {
+                            'name': 'Wigging & Styling',
+                            'replaces_base_price': False,
+                            'choices': ada_wigging,
+                        },
+                    ],
+                },
             },
-
-            # 5. Hair Care & Styling (3 products)
             {
-                'category': 'Hair Care & Styling',
-                'name': 'Extreme Hold Invisible Lace Melt Spray (120ml)',
-                'description': 'Humidity-resistant, residue-free lace melting spray for seamless daily wig installs without harsh solvents.',
-                'price': Decimal('22.00'),
-                'stock_quantity': 45,
-                'image_url': 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?auto=format&fit=crop&w=800&q=80',
+                'category': 'Raw Hair Bundles',
+                'name': '4a Aku and Light Yaki 250% Density Ultra Full (300g)',
+                'description': 'Natural blow-out 4a Aku and Light Yaki texture in 250% ultra-full 300g density.',
+                'price': Decimal('362000.00'),
+                'stock_quantity': 16,
+                'weight_grams': 300,
+                'image_url': 'https://images.unsplash.com/photo-1595476108010-b4d1f102b1b1?auto=format&fit=crop&w=900&q=85',
+                'customization_options': {
+                    'option_groups': [
+                        {
+                            'name': 'Length',
+                            'replaces_base_price': True,
+                            'choices': aku_lengths,
+                        },
+                        {
+                            'name': 'Closure / Lace Size',
+                            'replaces_base_price': False,
+                            'choices': standard_closures,
+                        },
+                        {
+                            'name': 'Wigging & Styling',
+                            'replaces_base_price': False,
+                            'choices': standard_wigging,
+                        },
+                    ],
+                },
             },
             {
-                'category': 'Hair Care & Styling',
-                'name': 'Argan & Silk Keratin Extension Revival Serum (100ml)',
-                'description': 'Lightweight, non-greasy heat protectant and shine serum formulated specifically for raw and virgin hair extensions.',
-                'price': Decimal('28.50'),
-                'stock_quantity': 38,
-                'image_url': 'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&w=800&q=80',
+                'category': 'Lace Front Wigs',
+                'name': 'IfeChukwu Custom Signature Unit (6 Weeks)',
+                'description': 'Bespoke IfeChukwu custom unit crafted on our 4a Aku / Light Yaki 250% density base. Takes 6 weeks for custom ventilation and construction.',
+                'price': Decimal('387000.00'),
+                'stock_quantity': 8,
+                'weight_grams': 1000,
+                'image_url': 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=900&q=85',
+                'customization_options': {
+                    'processing_note': 'Custom Order: IfeChukwu unit takes 6 weeks',
+                    'option_groups': [
+                        {
+                            'name': 'Length',
+                            'replaces_base_price': True,
+                            'choices': ifechukwu_lengths,
+                        },
+                        {
+                            'name': 'Closure / Lace Size',
+                            'replaces_base_price': False,
+                            'choices': standard_closures,
+                        },
+                        {
+                            'name': 'Wigging & Styling',
+                            'replaces_base_price': False,
+                            'choices': standard_wigging,
+                        },
+                    ],
+                },
             },
             {
-                'category': 'Hair Care & Styling',
-                'name': 'Sulfate-Free Moisture Restore Shampoo & Mask Duo',
-                'description': 'pH-balanced cleansing and deep-conditioning bundle to keep curly and wavy extensions soft, defined, and tangle-free.',
-                'price': Decimal('46.00'),
-                'stock_quantity': 25,
-                'image_url': 'https://images.unsplash.com/photo-1526947425960-945c6e72858f?auto=format&fit=crop&w=800&q=80',
+                'category': 'Lace Front Wigs',
+                'name': 'EziUzo Bob Ready-to-Wear HD Lace Wig',
+                'description': 'Ready-to-wear EziUzo coarse bob unit (1kg packaged). Choose 6x6 lace or wide 9x6 lace.',
+                'price': Decimal('398000.00'),
+                'stock_quantity': 10,
+                'weight_grams': 1000,
+                'image_url': 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=900&q=85',
+                'customization_options': {
+                    'option_groups': [
+                        {
+                            'name': 'Lace Size',
+                            'replaces_base_price': True,
+                            'choices': [
+                                {'label': '6x6 Lace', 'price': 398000},
+                                {'label': '9x6 Lace', 'price': 438000},
+                            ],
+                        },
+                    ],
+                },
+            },
+            {
+                'category': 'Ponytails & Kids',
+                'name': '4c Ponytail 150g (18")',
+                'description': '18-inch 150g 4c kinky ponytail available in Standard or Super Double Drawn (SDD) fullness.',
+                'price': Decimal('265500.00'),
+                'stock_quantity': 20,
+                'weight_grams': 300,
+                'image_url': 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?auto=format&fit=crop&w=900&q=85',
+                'customization_options': {
+                    'option_groups': [
+                        {
+                            'name': 'Grade',
+                            'replaces_base_price': True,
+                            'choices': [
+                                {'label': '18" Standard (150g)',
+                                 'price': 265500},
+                                {'label': '18" SDD (150g)', 'price': 333000},
+                            ],
+                        },
+                    ],
+                },
+            },
+            {
+                'category': 'Ponytails & Kids',
+                'name': 'The Child Wig Style — EziUzo Kinky 10/12" (250g, 9x8 Lace)',
+                'description': 'Custom child glueless unit in EziUzo Kinky 10/12" (250g) with 9x8 HD lace top (1kg packaged).',
+                'price': Decimal('497000.00'),
+                'stock_quantity': 6,
+                'weight_grams': 1000,
+                'image_url': 'https://images.unsplash.com/photo-1595476108010-b4d1f102b1b1?auto=format&fit=crop&w=900&q=85',
+                'customization_options': {
+                    'option_groups': [
+                        {
+                            'name': 'Spec',
+                            'replaces_base_price': True,
+                            'choices': [
+                                {'label': '10/12" 250g with 9x8 Lace',
+                                    'price': 497000},
+                            ],
+                        },
+                    ],
+                },
             },
         ]
-        
-        product_fields = {f.name for f in Product._meta.get_fields()}
-        created_count = 0
 
+        created_count = 0
         for item in products_data:
             category = category_map[item['category']]
-            defaults = {
-                'category': category,
-                'description': item['description'],
-                'price': item['price'],
-                'stock_quantity': item['stock_quantity'],
-            }
-            if 'image_url' in product_fields:
-                defaults['image_url'] = item['image_url']
-            elif 'image' in product_fields:
-                defaults['image'] = item['image_url']
-
-            product, created = Product.objects.get_or_create(
+            product, created = Product.objects.update_or_create(
                 name=item['name'],
-                defaults=defaults,
+                defaults={
+                    'category': category,
+                    'description': item['description'],
+                    'price': item['price'],
+                    'stock_quantity': item['stock_quantity'],
+                    'weight_grams': item['weight_grams'],
+                    'customization_options': item['customization_options'],
+                    'image_url': item['image_url'],
+                    'is_active': True,
+                },
             )
             if created:
                 created_count += 1
-                self.stdout.write(
-                    f'[Created] Product: {product.name} (${product.price})')
+                self.stdout.write(f'[Created] Product: {product.name}')
             else:
-                self.stdout.write(f'[Exists]  Product: {product.name}')
+                self.stdout.write(f'[Updated] Product: {product.name}')
+
+        if not PromoBanner.objects.exists():
+            PromoBanner.objects.bulk_create([
+                PromoBanner(
+                    text="Nature's Wig Shop · Worldwide DHL Express from Onitsha & Lagos",
+                    cta='Shop Raw Bundles',
+                    category_slug='raw-hair-bundles',
+                    order=0,
+                ),
+                PromoBanner(
+                    text='We Accept Moniepoint, Fidelity Bank SWIFT, Western Union, MoneyGram, Sendwave & WorldRemit',
+                    cta='Explore Wigs',
+                    category_slug='lace-front-wigs',
+                    order=1,
+                ),
+            ])
+
+        if not HeroSlide.objects.exists():
+            HeroSlide.objects.bulk_create([
+                HeroSlide(
+                    tab_label="Nature's Crown",
+                    eyebrow="NATURE'S WIG SHOP · 250% DENSITY SINGLE-DONOR HAIR",
+                    line1='ELEVATE YOUR',
+                    line2='CROWN',
+                    accent='Naturally',
+                    cta_text='Shop Signature Textures',
+                    category_slug='raw-hair-bundles',
+                    image_url='https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=1600&q=85',
+                    order=0,
+                ),
+                HeroSlide(
+                    tab_label='Custom Lace Wigs',
+                    eyebrow='2X6 TO FULL LACE · CUSTOM WIGGING & COLORING',
+                    line1='BESPOKE',
+                    line2='HD LACE',
+                    accent='Luxury',
+                    cta_text='Customize Your Wig',
+                    category_slug='lace-front-wigs',
+                    image_url='https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&w=1600&q=85',
+                    order=1,
+                ),
+            ])
 
         self.stdout.write(
             self.style.SUCCESS(
-                f'\nDone! {len(categories_data)} categories verified and {created_count} new hair extension products seeded.'
+                f'\nDone! Seeded {created_count} new items and synced Nature\'s Wig Shop catalog.'
             )
         )

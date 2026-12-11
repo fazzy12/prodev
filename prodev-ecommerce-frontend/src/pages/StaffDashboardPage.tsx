@@ -162,6 +162,11 @@ const StaffDashboardPage: React.FC = () => {
     is_active: true,
   });
 
+  // Multi-Image Gallery & Optional Social Video State
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
+  const [extraPhotoUrl, setExtraPhotoUrl] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
+
   // Dynamic Option Groups State (100% staff-defined)
   const [optionGroups, setOptionGroups] = useState<ProductOptionGroup[]>([]);
   const [newGroupName, setNewGroupName] = useState("");
@@ -428,6 +433,9 @@ const StaffDashboardPage: React.FC = () => {
     setFormError(null);
     setOptionGroups([]);
     setChoiceDrafts({});
+    setGalleryImages([]);
+    setExtraPhotoUrl("");
+    setVideoUrl("");
     setFormData({
       name: "",
       category: categories[0]?.id || "",
@@ -447,13 +455,26 @@ const StaffDashboardPage: React.FC = () => {
     const existingGroups = product.customization_options?.option_groups || [];
     setOptionGroups(existingGroups);
     setChoiceDrafts({});
+
+    const initialImgs = Array.from(
+      new Set(
+        [
+          product.image_url,
+          ...(product.customization_options?.gallery_images || []),
+        ].filter((u): u is string => Boolean(u && u.trim())),
+      ),
+    );
+    setGalleryImages(initialImgs);
+    setExtraPhotoUrl("");
+    setVideoUrl(product.customization_options?.video_url || "");
+
     setFormData({
       name: product.name,
       category: product.category,
       price: String(product.price),
       stock_quantity: String(product.stock_quantity),
       weight_grams: String(product.weight_grams ?? 300),
-      image_url: product.image_url || "",
+      image_url: initialImgs[0] || product.image_url || "",
       description: product.description || "",
       processing_note: product.customization_options?.processing_note || "",
       is_active: true,
@@ -462,7 +483,41 @@ const StaffDashboardPage: React.FC = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const uploadImageFile = async (file: File, target: "product" | "hero") => {
+  const uploadProductImages = async (files: FileList | File[]) => {
+    const fileArray = Array.from(files);
+    if (fileArray.length === 0) return;
+    setUploadingImage(true);
+    setFormError(null);
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of fileArray) {
+        const payload = new FormData();
+        payload.append("image", file);
+        const res = await axiosClient.post<{ image_url: string }>(
+          "/catalog/upload-image/",
+          payload,
+          { headers: { "Content-Type": "multipart/form-data" } },
+        );
+        uploadedUrls.push(res.data.image_url);
+      }
+      setGalleryImages((prev) => {
+        const next = Array.from(new Set([...prev, ...uploadedUrls]));
+        setFormData((f) => ({ ...f, image_url: next[0] || "" }));
+        return next;
+      });
+      showToast(
+        uploadedUrls.length > 1
+          ? `${uploadedUrls.length} hair photos uploaded!`
+          : "Hair photo uploaded!",
+      );
+    } catch (err) {
+      setFormError(extractApiError(err));
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const uploadHeroImage = async (file: File) => {
     setUploadingImage(true);
     setFormError(null);
     try {
@@ -473,14 +528,10 @@ const StaffDashboardPage: React.FC = () => {
         payload,
         { headers: { "Content-Type": "multipart/form-data" } },
       );
-      if (target === "product") {
-        setFormData((prev) => ({ ...prev, image_url: res.data.image_url }));
-      } else {
-        setNewHero((prev) => ({ ...prev, image_url: res.data.image_url }));
-      }
-      showToast("Hair photo uploaded!");
+      setNewHero((prev) => ({ ...prev, image_url: res.data.image_url }));
+      showToast("Banner photo uploaded!");
     } catch (err) {
-      setFormError(extractApiError(err));
+      showToast(extractApiError(err));
     } finally {
       setUploadingImage(false);
     }
@@ -489,9 +540,8 @@ const StaffDashboardPage: React.FC = () => {
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragActive(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      uploadImageFile(file, "product");
+    if (e.dataTransfer.files?.length) {
+      uploadProductImages(e.dataTransfer.files);
     }
   };
 
@@ -511,18 +561,21 @@ const StaffDashboardPage: React.FC = () => {
     setFormError(null);
     try {
       const sanitizedGroups = optionGroups.filter((g) => g.choices.length > 0);
+      const primaryImage = galleryImages[0] || formData.image_url.trim();
       const payload = {
         name: formData.name.trim(),
         category: formData.category,
         price: computedStartingPrice,
         stock_quantity: Number(formData.stock_quantity),
         weight_grams: Number(formData.weight_grams) || 300,
-        image_url: formData.image_url,
+        image_url: primaryImage,
         description: formData.description.trim(),
         is_active: !saveAsDraft,
         customization_options: {
           option_groups: sanitizedGroups,
           processing_note: formData.processing_note.trim(),
+          gallery_images: galleryImages,
+          video_url: videoUrl.trim(),
         },
       };
 
@@ -1354,12 +1407,19 @@ const StaffDashboardPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* RIGHT COLUMN (5 cols): Drag-and-Drop Photo Zone + Dynamic Customizer Builder */}
+                  {/* RIGHT COLUMN (5 cols): Multi-Photo Zone, Social Video & Dynamic Customizer */}
                   <div className="space-y-4 rounded-2xl border border-ink/10 bg-white p-5 lg:col-span-5">
                     <div>
-                      <label className="block text-[12px] font-bold text-ink">
-                        Product Photos
-                      </label>
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[12px] font-bold text-ink">
+                          Product Photos ({galleryImages.length})
+                        </label>
+                        {galleryImages.length > 0 && (
+                          <span className="text-[10px] font-bold text-moss">
+                            First photo is cover
+                          </span>
+                        )}
+                      </div>
 
                       <div
                         onDragOver={(e) => {
@@ -1369,7 +1429,7 @@ const StaffDashboardPage: React.FC = () => {
                         onDragLeave={() => setDragActive(false)}
                         onDrop={handleDrop}
                         onClick={() => fileInputRef.current?.click()}
-                        className={`mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-7 text-center transition-colors ${
+                        className={`mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
                           dragActive
                             ? "border-coral bg-coral/5"
                             : "border-coral/45 bg-[#F6F5F0]/50 hover:border-coral hover:bg-cream"
@@ -1380,58 +1440,113 @@ const StaffDashboardPage: React.FC = () => {
                         ) : (
                           <Upload className="h-6 w-6 text-ink/70" />
                         )}
-                        <p className="mt-2.5 text-[12px] font-bold text-ink">
-                          Click to upload or drag and drop
+                        <p className="mt-2 text-[12px] font-bold text-ink">
+                          Click to upload or drag &amp; drop multiple photos
                         </p>
-                        <p className="mt-1 text-[11px] text-ink/50">
-                          Max 10MB file size · PNG, JPG, or WEBP
+                        <p className="mt-0.5 text-[11px] text-ink/50">
+                          Max 10MB per image · PNG, JPG, or WEBP
                         </p>
                         <input
                           ref={fileInputRef}
                           type="file"
                           accept="image/*"
+                          multiple
                           onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (f) uploadImageFile(f, "product");
+                            if (e.target.files?.length) {
+                              uploadProductImages(e.target.files);
+                              e.target.value = "";
+                            }
                           }}
                           className="hidden"
                         />
                       </div>
 
-                      <input
-                        type="url"
-                        value={formData.image_url}
-                        onChange={(e) =>
-                          setFormData((f) => ({
-                            ...f,
-                            image_url: e.target.value,
-                          }))
-                        }
-                        placeholder="Or paste hosted image URL..."
-                        className="mt-2.5 w-full rounded-xl border border-ink/15 px-3 py-2 text-[12px] text-ink placeholder:text-ink/45 focus:border-moss focus:outline-none"
-                      />
+                      {/* Add Extra Photo via URL */}
+                      <div className="mt-2.5 flex items-center gap-1.5">
+                        <input
+                          type="url"
+                          value={extraPhotoUrl}
+                          onChange={(e) => setExtraPhotoUrl(e.target.value)}
+                          placeholder="Or paste hosted image URL & click +..."
+                          className="min-w-0 flex-1 rounded-xl border border-ink/15 px-3 py-2 text-[12px] text-ink placeholder:text-ink/45 focus:border-moss focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = extraPhotoUrl.trim();
+                            if (!url) return;
+                            setGalleryImages((prev) => {
+                              const next = Array.from(new Set([...prev, url]));
+                              setFormData((f) => ({
+                                ...f,
+                                image_url: next[0] || "",
+                              }));
+                              return next;
+                            });
+                            setExtraPhotoUrl("");
+                          }}
+                          className="rounded-xl bg-mint px-3 py-2 text-[12px] font-extrabold text-moss-dark hover:bg-moss hover:text-white"
+                        >
+                          +
+                        </button>
+                      </div>
 
-                      {formData.image_url && (
-                        <div className="mt-3 flex items-center gap-2.5">
-                          <div className="relative h-16 w-16 overflow-hidden rounded-xl border border-ink/15 bg-cream">
-                            <img
-                              src={formData.image_url}
-                              alt="Uploaded preview"
-                              className="h-full w-full object-cover"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setFormData((f) => ({ ...f, image_url: "" }))
-                              }
-                              aria-label="Remove image"
-                              className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-white/90 text-ink shadow-xs hover:bg-coral hover:text-white"
+                      {/* Multi-Photo Thumbnail Strip */}
+                      {galleryImages.length > 0 && (
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          {galleryImages.map((imgUrl, idx) => (
+                            <div
+                              key={`${imgUrl}-${idx}`}
+                              className="relative h-16 w-16 overflow-hidden rounded-xl border border-ink/15 bg-cream"
                             >
-                              <X className="h-2.5 w-2.5" />
-                            </button>
-                          </div>
+                              <img
+                                src={imgUrl}
+                                alt={`Hair angle ${idx + 1}`}
+                                className="h-full w-full object-cover"
+                              />
+                              {idx === 0 && (
+                                <span className="absolute bottom-0 left-0 right-0 bg-moss/90 py-0.5 text-center text-[9px] font-extrabold uppercase text-white">
+                                  Cover
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setGalleryImages((prev) => {
+                                    const next = prev.filter(
+                                      (_, i) => i !== idx,
+                                    );
+                                    setFormData((f) => ({
+                                      ...f,
+                                      image_url: next[0] || "",
+                                    }));
+                                    return next;
+                                  })
+                                }
+                                aria-label="Remove image"
+                                className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-white/90 text-ink shadow-xs hover:bg-coral hover:text-white"
+                              >
+                                <X className="h-2.5 w-2.5" />
+                              </button>
+                            </div>
+                          ))}
                         </div>
                       )}
+
+                      {/* Optional Social Video Link (Instagram, TikTok, or YouTube) */}
+                      <div className="mt-3.5 border-t border-ink/10 pt-3">
+                        <label className="block text-[11px] font-bold text-ink">
+                          Social Video Link (Optional · Instagram, TikTok, or
+                          YouTube)
+                        </label>
+                        <input
+                          type="url"
+                          value={videoUrl}
+                          onChange={(e) => setVideoUrl(e.target.value)}
+                          placeholder="https://www.instagram.com/reel/... or TikTok / YouTube URL"
+                          className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2 text-[12px] text-ink placeholder:text-ink/45 focus:border-moss focus:outline-none"
+                        />
+                      </div>
                     </div>
 
                     {/* Dynamic Option Groups Builder (Staff-Defined) */}
@@ -2033,7 +2148,7 @@ const StaffDashboardPage: React.FC = () => {
                           accept="image/*"
                           onChange={(e) => {
                             const f = e.target.files?.[0];
-                            if (f) uploadImageFile(f, "hero");
+                            if (f) uploadHeroImage(f);
                           }}
                           className="hidden"
                         />

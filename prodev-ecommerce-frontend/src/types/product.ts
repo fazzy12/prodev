@@ -21,6 +21,8 @@ export interface ProductOptionGroup {
 export interface ProductCustomizationOptions {
   option_groups?: ProductOptionGroup[];
   processing_note?: string;
+  gallery_images?: string[];
+  video_url?: string;
 }
 
 export interface Product {

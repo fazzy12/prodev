@@ -4,8 +4,10 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  ExternalLink,
   Flame,
   Minus,
+  Play,
   Plus,
   Scale,
   ShieldCheck,
@@ -30,6 +32,77 @@ const FALLBACK_IMAGE =
 const formatPrice = (amount: number) =>
   `₦${Number(amount || 0).toLocaleString("en-NG")}`;
 
+interface ParsedSocialVideo {
+  platform: "YouTube" | "Instagram" | "TikTok" | "Video";
+  embedUrl: string | null;
+  originalUrl: string;
+}
+
+const parseSocialVideo = (rawUrl?: string): ParsedSocialVideo | null => {
+  if (!rawUrl || !rawUrl.trim()) return null;
+  const clean = rawUrl.trim();
+
+  try {
+    const url = new URL(clean);
+    const host = url.hostname.replace("www.", "").toLowerCase();
+
+    // YouTube (standard, shorts, youtu.be)
+    if (host.includes("youtube.com") || host === "youtu.be") {
+      let videoId = "";
+      if (host === "youtu.be") {
+        videoId = url.pathname.replace("/", "").split("/")[0];
+      } else if (url.pathname.startsWith("/shorts/")) {
+        videoId = url.pathname.replace("/shorts/", "").split("/")[0];
+      } else if (url.pathname.startsWith("/embed/")) {
+        videoId = url.pathname.replace("/embed/", "").split("/")[0];
+      } else {
+        videoId = url.searchParams.get("v") || "";
+      }
+      return {
+        platform: "YouTube",
+        embedUrl: videoId
+          ? `https://www.youtube.com/embed/${videoId}?rel=0`
+          : null,
+        originalUrl: clean,
+      };
+    }
+
+    // Instagram (post, reel, tv)
+    if (host.includes("instagram.com")) {
+      const parts = url.pathname.split("/").filter(Boolean);
+      const typeIdx = parts.findIndex((p) =>
+        ["p", "reel", "reels", "tv"].includes(p),
+      );
+      if (typeIdx !== -1 && parts[typeIdx + 1]) {
+        const kind = parts[typeIdx] === "reels" ? "reel" : parts[typeIdx];
+        const code = parts[typeIdx + 1];
+        return {
+          platform: "Instagram",
+          embedUrl: `https://www.instagram.com/${kind}/${code}/embed`,
+          originalUrl: clean,
+        };
+      }
+      return { platform: "Instagram", embedUrl: null, originalUrl: clean };
+    }
+
+    // TikTok (full video URL with /video/<id>)
+    if (host.includes("tiktok.com")) {
+      const match = url.pathname.match(/\/video\/(\d+)/);
+      return {
+        platform: "TikTok",
+        embedUrl: match?.[1]
+          ? `https://www.tiktok.com/embed/v2/${match[1]}`
+          : null,
+        originalUrl: clean,
+      };
+    }
+
+    return { platform: "Video", embedUrl: null, originalUrl: clean };
+  } catch {
+    return null;
+  }
+};
+
 const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const dispatch = useAppDispatch();
@@ -37,7 +110,7 @@ const ProductDetailPage: React.FC = () => {
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [imgSrc, setImgSrc] = useState(FALLBACK_IMAGE);
+  const [activeMediaIndex, setActiveMediaIndex] = useState<number>(0);
   const [quantity, setQuantity] = useState(1);
 
   // Dynamic map of groupName -> selected OptionChoice
@@ -53,7 +126,7 @@ const ProductDetailPage: React.FC = () => {
       const res = await axiosClient.get<Product>(`/products/${slug}/`);
       const data = res.data;
       setProduct(data);
-      setImgSrc(data.image_url || FALLBACK_IMAGE);
+      setActiveMediaIndex(0);
       setQuantity(1);
 
       // Default each dynamic option group to its first choice
@@ -79,6 +152,25 @@ const ProductDetailPage: React.FC = () => {
 
   const optionGroups = product?.customization_options?.option_groups || [];
   const processingNote = product?.customization_options?.processing_note || "";
+
+  // Build ordered media gallery: primary image + extra gallery images + optional social video
+  const galleryImages = useMemo(() => {
+    if (!product) return [FALLBACK_IMAGE];
+    const extras = product.customization_options?.gallery_images || [];
+    const combined = [product.image_url, ...extras].filter((u): u is string =>
+      Boolean(u && u.trim()),
+    );
+    const unique = Array.from(new Set(combined));
+    return unique.length > 0 ? unique : [FALLBACK_IMAGE];
+  }, [product]);
+
+  const socialVideo = useMemo(
+    () => parseSocialVideo(product?.customization_options?.video_url),
+    [product],
+  );
+
+  const isVideoSelected =
+    Boolean(socialVideo) && activeMediaIndex === galleryImages.length;
 
   const calculatedUnitPrice = useMemo(() => {
     if (!product) return 0;
@@ -169,21 +261,109 @@ const ProductDetailPage: React.FC = () => {
         {/* Product Detail Content */}
         {!loading && !error && product && (
           <div className="grid grid-cols-1 gap-10 rounded-card border border-ink/10 bg-white p-6 shadow-sm lg:grid-cols-12 lg:p-10">
-            {/* Left: Product Image */}
+            {/* Left: Multi-Image Gallery & Optional Social Video */}
             <div className="lg:col-span-6">
               <div className="relative overflow-hidden rounded-xl bg-cream">
-                <img
-                  src={imgSrc}
-                  alt={product.name}
-                  onError={() => setImgSrc(FALLBACK_IMAGE)}
-                  className="aspect-[4/5] w-full object-cover"
-                />
+                {isVideoSelected && socialVideo ? (
+                  <div className="aspect-[4/5] w-full bg-ink">
+                    {socialVideo.embedUrl ? (
+                      <iframe
+                        src={socialVideo.embedUrl}
+                        title={`${product.name} ${socialVideo.platform} video`}
+                        className="h-full w-full border-0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowFullScreen
+                      />
+                    ) : (
+                      <div className="flex h-full flex-col items-center justify-center p-6 text-center text-white">
+                        <Play className="h-12 w-12 text-sun" />
+                        <p className="mt-3 text-base font-extrabold">
+                          Watch on {socialVideo.platform}
+                        </p>
+                        <p className="mt-1 max-w-xs text-caption text-white/75">
+                          This {socialVideo.platform} link opens directly in the
+                          app for full-screen playback.
+                        </p>
+                        <a
+                          href={socialVideo.originalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-4 inline-flex items-center gap-2 rounded-pill bg-moss px-5 py-2.5 text-caption font-bold text-white hover:bg-moss-dark"
+                        >
+                          Open {socialVideo.platform} Video
+                          <ExternalLink className="h-4 w-4" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <img
+                    src={galleryImages[activeMediaIndex] || FALLBACK_IMAGE}
+                    alt={product.name}
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).src =
+                        FALLBACK_IMAGE;
+                    }}
+                    className="aspect-[4/5] w-full object-cover"
+                  />
+                )}
+
                 {!product.is_in_stock && (
                   <span className="absolute right-4 top-4 rounded-pill bg-coral px-3.5 py-1 text-caption font-bold text-white shadow-sm">
                     Sold Out
                   </span>
                 )}
               </div>
+
+              {/* Thumbnail Strip (shown when multiple photos or a video exist) */}
+              {(galleryImages.length > 1 || socialVideo) && (
+                <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                  {galleryImages.map((imgUrl, idx) => {
+                    const isSelected = activeMediaIndex === idx;
+                    return (
+                      <button
+                        key={`${imgUrl}-${idx}`}
+                        type="button"
+                        onClick={() => setActiveMediaIndex(idx)}
+                        aria-label={`View photo ${idx + 1}`}
+                        className={`relative h-16 w-16 overflow-hidden rounded-xl border-2 bg-cream transition-all ${
+                          isSelected
+                            ? "border-moss ring-2 ring-moss/25"
+                            : "border-ink/15 opacity-75 hover:opacity-100"
+                        }`}
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`${product.name} view ${idx + 1}`}
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).src =
+                              FALLBACK_IMAGE;
+                          }}
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    );
+                  })}
+
+                  {socialVideo && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveMediaIndex(galleryImages.length)}
+                      aria-label={`Watch ${socialVideo.platform} video`}
+                      className={`flex h-16 w-20 flex-col items-center justify-center gap-1 rounded-xl border-2 px-1.5 text-center transition-all ${
+                        isVideoSelected
+                          ? "border-coral bg-coral/10 text-coral ring-2 ring-coral/25"
+                          : "border-ink/15 bg-cream text-ink hover:border-coral hover:text-coral"
+                      }`}
+                    >
+                      <Play className="h-4 w-4 fill-current" />
+                      <span className="text-[10px] font-extrabold leading-tight">
+                        {socialVideo.platform}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Right: Specifications, Dynamic Customizer, Quantity & Add to Bag */}

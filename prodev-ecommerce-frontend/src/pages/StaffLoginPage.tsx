@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Lock, Loader2, ShieldAlert } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../store";
 import { loginStaff } from "../store/slices/authSlice";
-import Footer from "../components/layout/Footer";
+import BrandLogo from "../components/common/BrandLogo";
 
 const StaffLoginPage: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -38,13 +38,10 @@ const StaffLoginPage: React.FC = () => {
 
           <div className="rounded-card border border-ink/10 bg-white p-8 shadow-sm">
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-mint text-moss-dark">
-                <Lock className="h-5 w-5" />
-              </span>
               <div>
-                <h1 className="text-xl font-extrabold tracking-tight text-ink">
-                  Nature&apos;s Wig Shop Staff Portal
-                </h1>
+              <div className="mb-4 flex justify-center">
+                <BrandLogo variant="full" />
+              </div>
                 <p className="text-caption text-ink/60">
                   Nature&apos;s Wig Shop · Owner &amp; Team CMS
                 </p>
@@ -106,7 +103,7 @@ const StaffLoginPage: React.FC = () => {
         </div>
       </div>
 
-      <Footer />
+      {/* <Footer /> */}
     </div>
   );
 };

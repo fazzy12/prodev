@@ -4,6 +4,7 @@ import { CheckCircle2, Headphones, Info, Plane, RotateCcw } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../store";
 import { resetFilters, setFilters } from "../../store/slices/productsSlice";
 import { setCartOpen } from "../../store/slices/cartSlice";
+import BrandLogo from "../common/BrandLogo";
 
 const Footer: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -157,12 +158,7 @@ const Footer: React.FC = () => {
               }}
               className="inline-flex items-baseline gap-1.5"
             >
-              <span className="text-2xl font-extrabold tracking-tighter text-moss">
-                Nature&apos;s
-              </span>
-              <span className="text-2xl font-extrabold tracking-tighter text-moss">
-                 Wig Shop
-              </span>
+              <BrandLogo variant="full" />
             </Link>
             <p className="mt-4 max-w-md text-[13px] leading-relaxed text-ink/65">
               Headquartered in Lagos and trusted by women &amp; celebrity
@@ -384,7 +380,14 @@ const Footer: React.FC = () => {
                     Contact Concierge
                   </a>
                 </li>
-                <li><Link className="transition-colors hover:text-moss" to="/staff/login">Staff &amp; Owner CMS</Link></li>
+                <li>
+                  <Link
+                    className="transition-colors hover:text-moss"
+                    to="/staff/login"
+                  >
+                    Staff &amp; Owner CMS
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>

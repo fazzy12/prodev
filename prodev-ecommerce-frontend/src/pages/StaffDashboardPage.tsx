@@ -31,6 +31,7 @@ import { useAppDispatch, useAppSelector } from "../store";
 import { fetchCurrentStaff, logoutStaff } from "../store/slices/authSlice";
 import { fetchCategories } from "../store/slices/categoriesSlice";
 import type { Product, ProductOptionGroup } from "../types/product";
+import BrandLogo from "../components/common/BrandLogo";
 
 interface PromoItem {
   id: string;
@@ -803,19 +804,25 @@ const StaffDashboardPage: React.FC = () => {
     <div className="flex h-full flex-col justify-between bg-[#F6F5F0] px-4 py-6">
       <div>
         {/* Brand Logo Header */}
-        <div className="mb-8 flex items-center gap-3 px-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-moss text-white shadow-xs">
-            <Sparkles className="h-4 w-4" />
+        {/* <div className="mb-8 flex items-center gap-3 px-2">
+          <div>
+            <BrandLogo
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-xs"
+              variant="mark"
+            />
           </div>
           <div>
-            <span className="text-[15px] font-extrabold tracking-tight text-ink">
-              Nature&apos;s shop
-              <sup className="ml-0.5 text-[9px] font-bold">®</sup>
-            </span>
             <p className="text-[10px] font-bold uppercase tracking-widest text-moss">
-              Studio CMS
+              Nature's CMS Studio
             </p>
           </div>
+        </div> */}
+        {/* Brand Logo Header */}
+        <div className="mb-8 px-2">
+          <BrandLogo variant="full" />
+          <p className="mt-10 pl-10 text-[10px] font-bold uppercase tracking-widest text-moss">
+            Nature's CMS Studio
+          </p>
         </div>
 
         {/* General Menu */}

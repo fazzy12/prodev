@@ -23,6 +23,7 @@ import {
   setVisitorCurrency,
   type CountryOption,
 } from "../../store/slices/localeSlice";
+import BrandLogo from "../common/BrandLogo";
 
 interface NavbarProps {
   onOpenMobileFilters?: () => void;
@@ -444,9 +445,14 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
               onClick={handleBrandReset}
               className="inline-flex flex-col leading-none"
             >
-              <span className="text-2xl font-extrabold tracking-tighter text-moss">
-                Nature&apos;s Wig Shop
-              </span>
+              <Link
+                to="/"
+                onClick={handleBrandReset}
+                aria-label="Nature's Wig Shop Home"
+                className="inline-flex items-center"
+              >
+                <BrandLogo variant="auto" />
+              </Link>
             </Link>
           </div>
 

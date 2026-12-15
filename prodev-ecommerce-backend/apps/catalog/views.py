@@ -79,32 +79,32 @@ class ImageUploadView(APIView):
     permission_classes = [IsStaffOrReadOnly]
     parser_classes = [MultiPartParser, FormParser]
 
-    def post(self, request):
-        file_obj = request.FILES.get('image')
-        if not file_obj:
+    def post(self, request, *args, **kwargs):
+        image_file = request.FILES.get('image')
+        if not image_file:
             return Response(
-                {'detail': 'No image file provided under key "image".'},
+                {'detail': 'No image file provided under the "image" field.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if file_obj.content_type not in ALLOWED_IMAGE_TYPES:
+        if not image_file.content_type or not image_file.content_type.startswith('image/'):
             return Response(
-                {'detail': 'Unsupported image format. Please upload PNG, JPG, or WEBP.'},
+                {'detail': 'Invalid file type. Only image uploads are allowed.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if file_obj.size > MAX_IMAGE_SIZE:
+        if image_file.size > 10 * 1024 * 1024:
             return Response(
-                {'detail': 'Image exceeds maximum 10MB file size.'},
+                {'detail': 'Image exceeds maximum size of 10MB.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        ext = os.path.splitext(file_obj.name)[1].lower() or '.jpg'
+        ext = os.path.splitext(image_file.name)[1].lower() or '.jpg'
         filename = f'products/{uuid.uuid4().hex}{ext}'
-        saved_path = default_storage.save(filename, file_obj)
+        saved_path = default_storage.save(filename, image_file)
         file_url = default_storage.url(saved_path)
 
-        if file_url.startswith('/'):
+        if not file_url.startswith(('http://', 'https://')):
             file_url = request.build_absolute_uri(file_url)
 
         return Response({'image_url': file_url}, status=status.HTTP_201_CREATED)

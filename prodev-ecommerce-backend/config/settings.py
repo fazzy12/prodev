@@ -26,15 +26,14 @@ CSRF_TRUSTED_ORIGINS = [
     'https://*.netlify.app',
 ]
 
-
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
-    'cloudinary_storage',
     'django.contrib.staticfiles',
+    'cloudinary_storage',
     'cloudinary',
     # Third-party apps
     'rest_framework',
@@ -177,6 +176,8 @@ CLOUDINARY_URL = config('CLOUDINARY_URL', default='')
 if CLOUDINARY_URL:
     os.environ.setdefault('CLOUDINARY_URL', CLOUDINARY_URL)
 
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+
 STORAGES = {
     'default': {
         'BACKEND': (
@@ -186,7 +187,7 @@ STORAGES = {
         ),
     },
     'staticfiles': {
-        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        'BACKEND': STATICFILES_STORAGE,
     },
 }
 

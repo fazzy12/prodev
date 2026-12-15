@@ -6,6 +6,7 @@ from .views import (
     ImageUploadView,
     ProductViewSet,
     PromoBannerViewSet,
+    ProductReviewViewSet,
 )
 
 router = DefaultRouter()
@@ -13,6 +14,7 @@ router.register(r'categories', CategoryViewSet, basename='category')
 router.register(r'products', ProductViewSet, basename='product')
 router.register(r'promos', PromoBannerViewSet, basename='promo')
 router.register(r'hero-slides', HeroSlideViewSet, basename='hero-slide')
+router.register(r'reviews', ProductReviewViewSet, basename='product-review')
 
 urlpatterns = [
     path('upload-image/', ImageUploadView.as_view(), name='upload-image'),

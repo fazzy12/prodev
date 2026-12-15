@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Category, Product, PromoBanner, HeroSlide
+from .models import Category, Product, PromoBanner, HeroSlide, ProductReview
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -77,3 +77,38 @@ class HeroSlideSerializer(serializers.ModelSerializer):
             'order',
         ]
         read_only_fields = ['id']
+
+
+class ProductReviewSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source='product.name', read_only=True)
+    product_slug = serializers.CharField(source='product.slug', read_only=True)
+
+    class Meta:
+        model = ProductReview
+        fields = [
+            'id',
+            'product',
+            'product_name',
+            'product_slug',
+            'customer_name',
+            'customer_location',
+            'rating',
+            'title',
+            'comment',
+            'is_verified_buyer',
+            'is_approved',
+            'created_at',
+        ]
+        read_only_fields = [
+            'id',
+            'product_name',
+            'product_slug',
+            'is_verified_buyer',
+            'created_at',
+        ]
+
+    def validate_rating(self, value):
+        if value < 1 or value > 5:
+            raise serializers.ValidationError(
+                'Rating must be between 1 and 5 stars.')
+        return value

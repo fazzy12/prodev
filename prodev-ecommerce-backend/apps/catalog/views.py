@@ -1,19 +1,20 @@
 import os
 import uuid
 from django.core.files.storage import default_storage
-from rest_framework import status, viewsets
+from rest_framework import permissions, status, viewsets
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .filters import ProductFilter
-from .models import Category, HeroSlide, Product, PromoBanner
+from .models import Category, HeroSlide, Product, ProductReview, PromoBanner
 from .permissions import IsStaffOrReadOnly
 from .serializers import (
     CategorySerializer,
     HeroSlideSerializer,
     ProductSerializer,
     PromoBannerSerializer,
+    ProductReviewSerializer,
 )
 
 ALLOWED_IMAGE_TYPES = {'image/jpeg', 'image/png', 'image/webp', 'image/gif'}
@@ -108,3 +109,22 @@ class ImageUploadView(APIView):
             file_url = request.build_absolute_uri(file_url)
 
         return Response({'image_url': file_url}, status=status.HTTP_201_CREATED)
+
+
+class ProductReviewViewSet(viewsets.ModelViewSet):
+    serializer_class = ProductReviewSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        qs = ProductReview.objects.select_related('product').all()
+        if not (self.request.user and self.request.user.is_staff):
+            qs = qs.filter(is_approved=True)
+        product_id = self.request.query_params.get('product')
+        if product_id:
+            qs = qs.filter(product_id=product_id)
+        return qs
+
+    def get_permissions(self):
+        if self.action in ['update', 'partial_update', 'destroy']:
+            return [IsStaffOrReadOnly()]
+        return [permissions.AllowAny()]

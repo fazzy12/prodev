@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Loader2,
   X,
@@ -54,6 +55,17 @@ interface ApiHeroSlide {
   order: number;
 }
 
+interface LiveClientReview {
+  id: string;
+  customer_name: string;
+  customer_location: string;
+  rating: number;
+  comment: string;
+  product_name: string;
+  product_slug?: string;
+  is_verified_buyer: boolean;
+}
+
 const FALLBACK_HERO_SLIDES: HeroSlideItem[] = [
   {
     tabLabel: "Nature's Crown",
@@ -79,6 +91,19 @@ const FALLBACK_HERO_SLIDES: HeroSlideItem[] = [
   },
 ];
 
+const FALLBACK_CLIENT_REVIEWS: LiveClientReview[] = [
+  {
+    id: "default-1",
+    customer_name: "Chidinma A.",
+    customer_location: "London, UK",
+    rating: 5,
+    comment:
+      'Ordered the 22" Raw Vietnamese Body Wave unit from Lagos to London—zero shedding after bleaching the knots, and the HD lace vanished on my forehead without glue.',
+    product_name: "13x6 HD Body Wave Unit",
+    is_verified_buyer: true,
+  },
+];
+
 const CatalogPage: React.FC = () => {
   const dispatch = useAppDispatch();
   const categories = useAppSelector((state) => state.categories.items);
@@ -97,6 +122,10 @@ const CatalogPage: React.FC = () => {
   const [heroSlides, setHeroSlides] =
     useState<HeroSlideItem[]>(FALLBACK_HERO_SLIDES);
   const [heroSlide, setHeroSlide] = useState(0);
+  const [clientReviews, setClientReviews] = useState<LiveClientReview[]>(
+    FALLBACK_CLIENT_REVIEWS,
+  );
+  const [reviewIndex, setReviewIndex] = useState(0);
 
   const catalogTopRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -137,6 +166,37 @@ const CatalogPage: React.FC = () => {
       isMounted = false;
     };
   }, []);
+
+  // Fetch live customer reviews for Verified Client Love card
+  useEffect(() => {
+    let isMounted = true;
+    axiosClient
+      .get("/catalog/reviews/")
+      .then((res) => {
+        if (!isMounted) return;
+        const raw: LiveClientReview[] = res.data.results || res.data || [];
+        if (raw.length > 0) {
+          setClientReviews(raw);
+          setReviewIndex(0);
+        }
+      })
+      .catch(() => {
+        // Keep FALLBACK_CLIENT_REVIEWS on error
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Rotate live customer reviews every 6 seconds when multiple exist
+  useEffect(() => {
+    if (clientReviews.length <= 1) return;
+    const timer = setInterval(() => {
+      setReviewIndex((prev) => (prev + 1) % clientReviews.length);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [clientReviews.length]);
 
   useEffect(() => {
     dispatch(fetchCategories());
@@ -182,6 +242,25 @@ const CatalogPage: React.FC = () => {
 
   const currentHero =
     heroSlides[heroSlide % heroSlides.length] || FALLBACK_HERO_SLIDES[0];
+
+  const activeReview =
+    clientReviews[reviewIndex % clientReviews.length] ||
+    FALLBACK_CLIENT_REVIEWS[0];
+  const reviewInitials =
+    activeReview.customer_name
+      .split(" ")
+      .map((part) => part[0])
+      .filter(Boolean)
+      .slice(0, 2)
+      .join("")
+      .toUpperCase() || "NW";
+  const hasLiveReviews = clientReviews[0]?.id !== "default-1";
+  const averageRating = hasLiveReviews
+    ? (
+        clientReviews.reduce((sum, r) => sum + (r.rating || 5), 0) /
+        clientReviews.length
+      ).toFixed(1)
+    : "4.9";
 
   return (
     <div className="min-h-screen bg-cream text-ink">
@@ -581,7 +660,7 @@ const CatalogPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Card 3: Verified Customer Social Proof */}
+          {/* Card 3: Verified Customer Social Proof (Live Reviews + Fallback) */}
           <div className="flex flex-col justify-between rounded-card border border-moss/25 bg-moss-dark p-6 text-white shadow-sm">
             <div>
               <div className="flex items-center justify-between">
@@ -589,28 +668,66 @@ const CatalogPage: React.FC = () => {
                   Verified Client Love
                 </span>
                 <span className="text-[11px] font-extrabold text-sun">
-                  4.9 / 5.0 ★ (1,240+ Crowns)
+                  {averageRating} / 5.0 ★ (
+                  {hasLiveReviews
+                    ? `${clientReviews.length} Review${clientReviews.length === 1 ? "" : "s"}`
+                    : "1,240+ Crowns"}
+                  )
                 </span>
               </div>
 
               <blockquote className="mt-4 text-[15px] font-semibold italic leading-relaxed text-white">
-                &ldquo;Ordered the 22&quot; Raw Vietnamese Body Wave unit from
-                Lagos to London—zero shedding after bleaching the knots, and the
-                HD lace vanished on my forehead without glue.&rdquo;
+                &ldquo;{activeReview.comment}&rdquo;
               </blockquote>
 
-              <div className="mt-4 flex items-center gap-3 border-t border-white/15 pt-4">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-mint text-caption font-extrabold text-moss-dark">
-                  CA
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/15 pt-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-mint text-caption font-extrabold text-moss-dark">
+                    {reviewInitials}
+                  </div>
+                  <div>
+                    <p className="text-caption font-bold text-white">
+                      {activeReview.customer_name}
+                      {activeReview.customer_location
+                        ? ` · ${activeReview.customer_location}`
+                        : ""}
+                    </p>
+                    <p className="text-[11px] text-mint/85">
+                      {activeReview.is_verified_buyer
+                        ? "Verified Buyer"
+                        : "Verified Client"}{" "}
+                      ·{" "}
+                      {activeReview.product_slug ? (
+                        <Link
+                          to={`/products/${activeReview.product_slug}`}
+                          className="underline decoration-mint/60 underline-offset-2 hover:text-white"
+                        >
+                          {activeReview.product_name}
+                        </Link>
+                      ) : (
+                        activeReview.product_name
+                      )}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-caption font-bold text-white">
-                    Chidinma A. · London, UK
-                  </p>
-                  <p className="text-[11px] text-mint/85">
-                    Verified Buyer · 13x6 HD Body Wave Unit
-                  </p>
-                </div>
+
+                {clientReviews.length > 1 && (
+                  <div className="flex items-center gap-1.5">
+                    {clientReviews.slice(0, 6).map((rev, idx) => (
+                      <button
+                        key={rev.id}
+                        type="button"
+                        onClick={() => setReviewIndex(idx)}
+                        aria-label={`View review ${idx + 1}`}
+                        className={`h-1.5 rounded-full transition-all ${
+                          idx === reviewIndex
+                            ? "w-4 bg-sun"
+                            : "w-1.5 bg-white/30"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 

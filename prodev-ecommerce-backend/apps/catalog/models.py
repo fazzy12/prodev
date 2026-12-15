@@ -110,3 +110,29 @@ class HeroSlide(models.Model):
 
     def __str__(self):
         return f'{self.line1} {self.line2}'
+
+class ProductReview(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name='reviews',
+    )
+    customer_name = models.CharField(max_length=120)
+    customer_location = models.CharField(
+        max_length=120,
+        blank=True,
+        help_text='e.g. London, UK or Lekki, Lagos',
+    )
+    rating = models.PositiveSmallIntegerField(default=5)
+    title = models.CharField(max_length=160, blank=True)
+    comment = models.TextField()
+    is_verified_buyer = models.BooleanField(default=False)
+    is_approved = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.product.name} — {self.rating}★ by {self.customer_name}'

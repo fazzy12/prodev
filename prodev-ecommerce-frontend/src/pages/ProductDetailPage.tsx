@@ -21,6 +21,7 @@ import axiosClient, { extractApiError } from "../api/axiosClient";
 import type { OptionChoice, Product } from "../types/product";
 import { useAppDispatch } from "../store";
 import { addToCart } from "../store/slices/cartSlice";
+import { useCurrency } from "../hooks/useCurrency";
 import Navbar from "../components/layout/Navbar";
 import CartDrawer from "../components/layout/CartDrawer";
 import ErrorBanner from "../components/common/ErrorBanner";
@@ -28,9 +29,6 @@ import Footer from "../components/layout/Footer";
 
 const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=1000&q=85";
-
-const formatPrice = (amount: number) =>
-  `₦${Number(amount || 0).toLocaleString("en-NG")}`;
 
 interface ParsedSocialVideo {
   platform: "YouTube" | "Instagram" | "TikTok" | "Video";
@@ -106,6 +104,7 @@ const parseSocialVideo = (rawUrl?: string): ParsedSocialVideo | null => {
 const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const dispatch = useAppDispatch();
+  const { formatMoney } = useCurrency();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
@@ -394,7 +393,7 @@ const ProductDetailPage: React.FC = () => {
                 {/* Dynamic Price */}
                 <div className="mt-4 flex flex-wrap items-baseline gap-3">
                   <p className="text-3xl font-extrabold text-moss">
-                    {formatPrice(calculatedUnitPrice)}
+                    {formatMoney(calculatedUnitPrice)}
                   </p>
                   <span className="inline-flex items-center gap-1 rounded-pill bg-cream px-3 py-1 text-[11px] font-bold text-ink/75">
                     <Scale className="h-3.5 w-3.5 text-moss" />
@@ -452,9 +451,9 @@ const ProductDetailPage: React.FC = () => {
                               <span className="text-caption font-bold text-moss">
                                 {activeChoice.label} (
                                 {group.replaces_base_price
-                                  ? formatPrice(activeChoice.price)
+                                  ? formatMoney(activeChoice.price)
                                   : Number(activeChoice.price) > 0
-                                    ? `+${formatPrice(activeChoice.price)}`
+                                    ? `+${formatMoney(activeChoice.price)}`
                                     : "Included"}
                                 )
                               </span>
@@ -488,10 +487,10 @@ const ProductDetailPage: React.FC = () => {
                                     }`}
                                   >
                                     {group.replaces_base_price
-                                      ? formatPrice(choice.price)
+                                      ? formatMoney(choice.price)
                                       : Number(choice.price) > 0
-                                        ? `+${formatPrice(choice.price)}`
-                                        : "₦0"}
+                                        ? `+${formatMoney(choice.price)}`
+                                        : formatMoney(0)}
                                   </span>
                                 </button>
                               );
@@ -541,7 +540,7 @@ const ProductDetailPage: React.FC = () => {
                   >
                     <ShoppingBag className="h-5 w-5" />
                     {product.is_in_stock
-                      ? `Add to Bag · ${formatPrice(calculatedUnitPrice * quantity)}`
+                      ? `Add to Bag · ${formatMoney(calculatedUnitPrice * quantity)}`
                       : "Currently Sold Out"}
                   </button>
                 </div>

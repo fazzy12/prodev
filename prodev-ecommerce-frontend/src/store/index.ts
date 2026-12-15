@@ -1,17 +1,22 @@
-import { configureStore } from '@reduxjs/toolkit';
-import { useDispatch, useSelector } from 'react-redux';
-import type { TypedUseSelectorHook } from 'react-redux';
-import categoriesReducer from './slices/categoriesSlice';
-import productsReducer from './slices/productsSlice';
-import cartReducer from './slices/cartSlice';
-import authReducer from './slices/authSlice';
+import { configureStore } from "@reduxjs/toolkit";
+import {
+  useDispatch,
+  useSelector,
+  type TypedUseSelectorHook,
+} from "react-redux";
+import productsReducer from "./slices/productsSlice";
+import categoriesReducer from "./slices/categoriesSlice";
+import cartReducer from "./slices/cartSlice";
+import authReducer from "./slices/authSlice";
+import localeReducer from "./slices/localeSlice";
 
 export const store = configureStore({
   reducer: {
-    categories: categoriesReducer,
     products: productsReducer,
+    categories: categoriesReducer,
     cart: cartReducer,
     auth: authReducer,
+    locale: localeReducer,
   },
 });
 

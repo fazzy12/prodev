@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { setCartOpen } from "../../store/slices/cartSlice";
 import {
@@ -9,10 +9,20 @@ import {
   SlidersHorizontal,
   ChevronDown,
   Share2,
+  Check,
 } from "lucide-react";
 import axiosClient from "../../api/axiosClient";
 import { useAppDispatch, useAppSelector } from "../../store";
 import { resetFilters, setFilters } from "../../store/slices/productsSlice";
+import {
+  fetchLiveExchangeRates,
+  getAllWorldCountries,
+  getSuggestedCurrencyForIso,
+  isoToFlag,
+  setVisitorCountry,
+  setVisitorCurrency,
+  type CountryOption,
+} from "../../store/slices/localeSlice";
 
 interface NavbarProps {
   onOpenMobileFilters?: () => void;
@@ -64,6 +74,11 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
   const bagCount = useAppSelector((state) =>
     state.cart.items.reduce((sum, item) => sum + item.quantity, 0),
   );
+  const {
+    country: selectedCountry,
+    currency: selectedCurrency,
+    rates,
+  } = useAppSelector((state) => state.locale);
 
   const [searchInput, setSearchInput] = useState(filters.search);
   const [promoSlides, setPromoSlides] = useState<PromoSlide[]>(
@@ -71,9 +86,57 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
   );
   const [promoIndex, setPromoIndex] = useState(0);
 
+  // All world countries generated dynamically via Intl.DisplayNames
+  const allCountries = useMemo(() => getAllWorldCountries(), []);
+  const [countrySearch, setCountrySearch] = useState("");
+  const [currencySearch, setCurrencySearch] = useState("");
+  const [countryMenuOpen, setCountryMenuOpen] = useState(false);
+  const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false);
+  const utilityRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    dispatch(fetchLiveExchangeRates());
+  }, [dispatch]);
+
   useEffect(() => {
     setSearchInput(filters.search);
   }, [filters.search]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        utilityRef.current &&
+        !utilityRef.current.contains(e.target as Node)
+      ) {
+        setCountryMenuOpen(false);
+        setCurrencyMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const filteredCountries = useMemo(() => {
+    const q = countrySearch.trim().toLowerCase();
+    if (!q) return allCountries;
+    return allCountries.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) || c.iso.toLowerCase().includes(q),
+    );
+  }, [allCountries, countrySearch]);
+
+  const allCurrencyCodes = useMemo(() => {
+    const liveCodes = Object.keys(rates);
+    const priority = ["NGN", "USD", "GBP", "EUR", "CAD", "GHS", "AED", "ZAR"];
+    const rest = liveCodes.filter((code) => !priority.includes(code)).sort();
+    return Array.from(new Set([...priority, ...rest]));
+  }, [rates]);
+
+  const filteredCurrencies = useMemo(() => {
+    const q = currencySearch.trim().toUpperCase();
+    if (!q) return allCurrencyCodes;
+    return allCurrencyCodes.filter((code) => code.includes(q));
+  }, [allCurrencyCodes, currencySearch]);
 
   // Fetch live promo banners from CMS backend, falling back to static slides
   useEffect(() => {
@@ -130,6 +193,20 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
     return () => clearInterval(interval);
   }, [promoSlides.length]);
 
+  const handleSelectCountry = (country: CountryOption) => {
+    dispatch(setVisitorCountry(country));
+    const suggested = getSuggestedCurrencyForIso(country.iso);
+    dispatch(setVisitorCurrency(suggested));
+    setCountryMenuOpen(false);
+    setCountrySearch("");
+  };
+
+  const handleSelectCurrency = (curr: string) => {
+    dispatch(setVisitorCurrency(curr));
+    setCurrencyMenuOpen(false);
+    setCurrencySearch("");
+  };
+
   const handleCategoryClick = (slug: string) => {
     dispatch(setFilters({ category: slug }));
     if (location.pathname !== "/") {
@@ -150,16 +227,120 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
       <div className="hidden border-b border-ink/10 bg-white text-[12px] font-medium text-ink/65 lg:block">
         <div className="mx-auto flex w-[90%] items-center justify-between py-2">
           {/* Left: Region, Currency & Concierge */}
-          <div className="flex items-center divide-x divide-ink/15">
-            <span className="inline-flex items-center gap-1.5 pr-3.5 text-ink/80">
-              <span className="inline-block h-2 w-2 rounded-full bg-moss" />
-              Nigeria
-              <ChevronDown className="h-3 w-3 text-ink/50" />
-            </span>
-            <span className="inline-flex items-center gap-1 px-3.5 text-ink/80">
-              USD
-              <ChevronDown className="h-3 w-3 text-ink/50" />
-            </span>
+          <div
+            ref={utilityRef}
+            className="relative flex items-center divide-x divide-ink/15"
+          >
+            {/* Searchable Global Country Picker */}
+            <div className="relative pr-3.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setCountryMenuOpen((o) => !o);
+                  setCurrencyMenuOpen(false);
+                }}
+                className="inline-flex items-center gap-1.5 text-ink/80 hover:text-moss"
+              >
+                <span className="text-sm leading-none">
+                  {isoToFlag(selectedCountry.iso)}
+                </span>
+                <span>{selectedCountry.name}</span>
+                <ChevronDown className="h-3 w-3 text-ink/50" />
+              </button>
+
+              {countryMenuOpen && (
+                <div className="absolute left-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-xl border border-ink/15 bg-white shadow-lg">
+                  <div className="border-b border-ink/10 p-2">
+                    <input
+                      type="text"
+                      value={countrySearch}
+                      onChange={(e) => setCountrySearch(e.target.value)}
+                      placeholder="Search any country..."
+                      autoFocus
+                      className="w-full rounded-lg bg-cream/80 px-2.5 py-1.5 text-[12px] font-medium text-ink placeholder:text-ink/45 focus:outline-none"
+                    />
+                  </div>
+                  <div className="max-h-64 overflow-y-auto p-1.5">
+                    {filteredCountries.map((c) => {
+                      const active = c.iso === selectedCountry.iso;
+                      return (
+                        <button
+                          key={c.iso}
+                          type="button"
+                          onClick={() => handleSelectCountry(c)}
+                          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12px] font-semibold ${
+                            active
+                              ? "bg-mint/60 font-bold text-moss-dark"
+                              : "text-ink hover:bg-cream"
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-2 truncate">
+                            <span>{isoToFlag(c.iso)}</span>
+                            <span className="truncate">{c.name}</span>
+                          </span>
+                          {active && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-moss" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Searchable Live Currency Picker */}
+            <div className="relative px-3.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrencyMenuOpen((o) => !o);
+                  setCountryMenuOpen(false);
+                }}
+                className="inline-flex items-center gap-1 text-ink/80 hover:text-moss"
+              >
+                <span>{selectedCurrency}</span>
+                <ChevronDown className="h-3 w-3 text-ink/50" />
+              </button>
+
+              {currencyMenuOpen && (
+                <div className="absolute left-3.5 top-full z-40 mt-2 w-44 overflow-hidden rounded-xl border border-ink/15 bg-white shadow-lg">
+                  <div className="border-b border-ink/10 p-2">
+                    <input
+                      type="text"
+                      value={currencySearch}
+                      onChange={(e) => setCurrencySearch(e.target.value)}
+                      placeholder="USD, GBP, NGN..."
+                      autoFocus
+                      className="w-full rounded-lg bg-cream/80 px-2 py-1 text-[12px] font-medium uppercase text-ink placeholder:normal-case placeholder:text-ink/45 focus:outline-none"
+                    />
+                  </div>
+                  <div className="max-h-56 overflow-y-auto p-1.5">
+                    {filteredCurrencies.map((curr) => {
+                      const active = curr === selectedCurrency;
+                      return (
+                        <button
+                          key={curr}
+                          type="button"
+                          onClick={() => handleSelectCurrency(curr)}
+                          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12px] font-semibold ${
+                            active
+                              ? "bg-mint/60 font-bold text-moss-dark"
+                              : "text-ink hover:bg-cream"
+                          }`}
+                        >
+                          <span>{curr}</span>
+                          {active && (
+                            <Check className="h-3.5 w-3.5 text-moss" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <span className="pl-3.5">
               Need Help? Stylist Line:{" "}
               <strong className="font-semibold text-ink">

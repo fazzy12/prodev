@@ -25,6 +25,7 @@ import {
   setCartOpen,
   updateQuantity,
 } from "../../store/slices/cartSlice";
+import { useCurrency } from "../../hooks/useCurrency";
 
 interface ZoneCountry {
   name: string;
@@ -46,8 +47,6 @@ interface PaymentChannelOption {
   instructions: string;
 }
 
-const formatNaira = (n: number) => `₦${Number(n || 0).toLocaleString("en-NG")}`;
-
 // Dynamic ISO-3166-1 alpha-2 -> Unicode Flag Emoji (zero hardcoded flags)
 const isoToFlag = (iso?: string): string => {
   if (!iso || iso.length !== 2) return "🌍";
@@ -61,6 +60,8 @@ const isoToFlag = (iso?: string): string => {
 const CartDrawer: React.FC = () => {
   const dispatch = useAppDispatch();
   const { items, isOpen } = useAppSelector((state) => state.cart);
+  const visitorCountry = useAppSelector((state) => state.locale.country);
+  const { formatMoney, isNgn } = useCurrency();
 
   const [step, setStep] = useState<"bag" | "checkout" | "confirmed">("bag");
   const [zones, setZones] = useState<ShippingZoneOption[]>([]);
@@ -102,12 +103,22 @@ const CartDrawer: React.FC = () => {
 
         setZones(fetchedZones);
         if (fetchedZones.length > 0 && !selectedZoneId) {
-          const initialZone = fetchedZones[0];
+          const matchedZone = fetchedZones.find((z) =>
+            z.countries?.some(
+              (c) => c.iso?.toUpperCase() === visitorCountry.iso?.toUpperCase(),
+            ),
+          );
+          const initialZone = matchedZone || fetchedZones[0];
           setSelectedZoneId(initialZone.id);
-          const firstCountry = initialZone.countries?.[0] || null;
-          setSelectedCountry(firstCountry);
-          if (firstCountry && !shippingCountry) {
-            setShippingCountry(firstCountry.name);
+          const matchedCountry =
+            initialZone.countries?.find(
+              (c) => c.iso?.toUpperCase() === visitorCountry.iso?.toUpperCase(),
+            ) ||
+            initialZone.countries?.[0] ||
+            null;
+          setSelectedCountry(matchedCountry);
+          if (matchedCountry && !shippingCountry) {
+            setShippingCountry(matchedCountry.name);
           }
         }
 
@@ -120,6 +131,27 @@ const CartDrawer: React.FC = () => {
         // Handled cleanly if offline
       });
   }, [isOpen]);
+
+  // Keep destination synced if visitor updates their country in the Navbar
+  useEffect(() => {
+    if (zones.length === 0 || !visitorCountry?.iso) return;
+    const matchedZone = zones.find((z) =>
+      z.countries?.some(
+        (c) => c.iso?.toUpperCase() === visitorCountry.iso.toUpperCase(),
+      ),
+    );
+    if (matchedZone) {
+      setSelectedZoneId(matchedZone.id);
+      const matchedCountry =
+        matchedZone.countries?.find(
+          (c) => c.iso?.toUpperCase() === visitorCountry.iso.toUpperCase(),
+        ) || null;
+      if (matchedCountry) {
+        setSelectedCountry(matchedCountry);
+        setShippingCountry(matchedCountry.name);
+      }
+    }
+  }, [visitorCountry, zones]);
 
   const subtotal = useMemo(
     () => items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
@@ -330,7 +362,7 @@ const CartDrawer: React.FC = () => {
 
                           <p className="mt-1 text-[11px] text-ink/55">
                             Weight: {item.weightGrams * item.quantity}g ·{" "}
-                            {formatNaira(item.unitPrice)} each
+                            {formatMoney(item.unitPrice)} each
                           </p>
                         </div>
 
@@ -372,7 +404,7 @@ const CartDrawer: React.FC = () => {
                           </div>
 
                           <span className="text-caption font-extrabold text-moss">
-                            {formatNaira(item.unitPrice * item.quantity)}
+                            {formatMoney(item.unitPrice * item.quantity)}
                           </span>
                         </div>
                       </div>
@@ -409,7 +441,7 @@ const CartDrawer: React.FC = () => {
                             </p>
                             {activeZone && (
                               <p className="truncate text-[11px] font-semibold text-moss">
-                                {activeZone.name} · {formatNaira(shippingFee)}
+                                {activeZone.name} · {formatMoney(shippingFee)}
                               </p>
                             )}
                           </div>
@@ -455,7 +487,7 @@ const CartDrawer: React.FC = () => {
                                         {zone.name}
                                       </span>
                                       <span className="shrink-0 rounded-pill bg-mint px-2 py-0.5 text-[10px] font-extrabold text-moss-dark">
-                                        {formatNaira(zoneFee)}
+                                        {formatMoney(zoneFee)}
                                       </span>
                                     </div>
 
@@ -521,7 +553,7 @@ const CartDrawer: React.FC = () => {
                   <div className="flex justify-between text-ink/75">
                     <span>Hair Subtotal</span>
                     <span className="font-bold text-ink">
-                      {formatNaira(subtotal)}
+                      {formatMoney(subtotal)}
                     </span>
                   </div>
                   <div className="flex justify-between text-ink/75">
@@ -533,13 +565,18 @@ const CartDrawer: React.FC = () => {
                       )
                     </span>
                     <span className="font-bold text-ink">
-                      {formatNaira(shippingFee)}
+                      {formatMoney(shippingFee)}
                     </span>
                   </div>
                   <div className="flex justify-between border-t border-ink/10 pt-2 text-base font-extrabold text-ink">
                     <span>Total</span>
-                    <span className="text-moss">{formatNaira(grandTotal)}</span>
+                    <span className="text-moss">{formatMoney(grandTotal)}</span>
                   </div>
+                  {!isNgn && (
+                    <p className="text-right text-[11px] font-semibold text-ink/55">
+                      Billed in NGN: ₦{grandTotal.toLocaleString("en-NG")}
+                    </p>
+                  )}
                 </div>
 
                 <button
@@ -708,9 +745,16 @@ const CartDrawer: React.FC = () => {
             </div>
 
             <div className="border-t border-ink/10 bg-cream/60 p-5">
-              <div className="mb-3 flex items-center justify-between text-base font-extrabold text-ink">
-                <span>Amount Due</span>
-                <span className="text-moss">{formatNaira(grandTotal)}</span>
+              <div className="mb-3">
+                <div className="flex items-center justify-between text-base font-extrabold text-ink">
+                  <span>Amount Due</span>
+                  <span className="text-moss">{formatMoney(grandTotal)}</span>
+                </div>
+                {!isNgn && (
+                  <p className="text-right text-[11px] font-semibold text-ink/55">
+                    Billed in NGN: ₦{grandTotal.toLocaleString("en-NG")}
+                  </p>
+                )}
               </div>
 
               <button

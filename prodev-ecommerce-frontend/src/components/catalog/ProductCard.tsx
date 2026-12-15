@@ -4,6 +4,7 @@ import { ShoppingBag, Sparkles } from "lucide-react";
 import type { Product } from "../../types/product";
 import { useAppDispatch } from "../../store";
 import { addToCart } from "../../store/slices/cartSlice";
+import { useCurrency } from "../../hooks/useCurrency";
 
 interface ProductCardProps {
   product: Product;
@@ -14,6 +15,7 @@ const FALLBACK_IMG =
 
 const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const dispatch = useAppDispatch();
+  const { formatMoney } = useCurrency();
   const hasCustomOptions =
     (product.customization_options?.option_groups?.length ?? 0) > 0;
 
@@ -64,7 +66,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               </span>
             )}
             <span className="text-lg font-extrabold text-moss">
-              ₦{Number(product.price).toLocaleString("en-NG")}
+              {formatMoney(product.price)}
             </span>
           </div>
 

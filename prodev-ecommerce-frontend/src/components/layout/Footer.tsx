@@ -319,12 +319,20 @@ const Footer: React.FC = () => {
                   </button>
                 </li>
                 <li>
-                  <span className="cursor-default">
+                  <Link
+                    to="/legal#terms"
+                    className="transition-colors hover:text-moss"
+                  >
                     Lagos &amp; Global Delivery
-                  </span>
+                  </Link>
                 </li>
                 <li>
-                  <span className="cursor-default">14-Day Lace Exchange</span>
+                  <Link
+                    to="/legal#returns"
+                    className="transition-colors hover:text-moss"
+                  >
+                    14-Day Lace Exchange
+                  </Link>
                 </li>
                 <li>
                   <span className="cursor-default">
@@ -394,13 +402,36 @@ const Footer: React.FC = () => {
         </div>
       </div>
 
-      {/* TIER 4: Bottom Copyright & Brand Social Icons (90% width) */}
+      {/* TIER 4: Bottom Copyright, Legal Policy Links & Brand Social Icons (90% width) */}
       <div className="border-t border-ink/10">
-        <div className="mx-auto flex w-[90%] flex-col items-center justify-between gap-4 py-5 text-[12px] text-ink/60 sm:flex-row">
-          <p>
-            Copyright &copy; {new Date().getFullYear()} Luxe Moss Hair —
-            Nature&apos;s Wig Shop. All Rights Reserved.
-          </p>
+        <div className="mx-auto flex w-[90%] flex-col items-center justify-between gap-4 py-5 text-[12px] text-ink/60 lg:flex-row">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center lg:justify-start lg:text-left">
+            <p>
+              Copyright &copy; {new Date().getFullYear()} Luxe Moss Hair —
+              Nature&apos;s Wig Shop. All Rights Reserved.
+            </p>
+            <span className="hidden text-ink/25 sm:inline">|</span>
+            <div className="flex flex-wrap items-center justify-center gap-4 font-semibold">
+              <Link
+                to="/legal#terms"
+                className="transition-colors hover:text-moss"
+              >
+                Terms of Service
+              </Link>
+              <Link
+                to="/legal#returns"
+                className="transition-colors hover:text-moss"
+              >
+                Return &amp; Hygiene Policy
+              </Link>
+              <Link
+                to="/legal#privacy"
+                className="transition-colors hover:text-moss"
+              >
+                Privacy Policy
+              </Link>
+            </div>
+          </div>
 
           <div className="flex items-center gap-2.5">
             {/* Instagram */}

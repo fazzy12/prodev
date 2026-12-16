@@ -757,6 +757,37 @@ const CartDrawer: React.FC = () => {
                 )}
               </div>
 
+              <p className="mb-3 text-[11px] leading-snug text-ink/60">
+                By submitting your order, you agree to our{" "}
+                <a
+                  href="/legal#terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-moss underline"
+                >
+                  Terms of Service
+                </a>
+                ,{" "}
+                <a
+                  href="/legal#returns"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-moss underline"
+                >
+                  Return Policy
+                </a>
+                , and{" "}
+                <a
+                  href="/legal#privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-moss underline"
+                >
+                  Privacy Notice
+                </a>
+                .
+              </p>
+
               <button
                 type="submit"
                 disabled={submitting}

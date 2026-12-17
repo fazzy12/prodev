@@ -56,6 +56,11 @@ class PaymentChannel(models.Model):
 
 
 class Order(models.Model):
+    PROVIDER_CHOICES = [
+        ('MANUAL', 'Manual Bank Transfer / Remittance'),
+        ('PAYSTACK', 'Paystack Instant Checkout'),
+    ]
+
     STATUS_CHOICES = [
         ('PENDING_VERIFICATION', 'Pending Payment Verification'),
         ('CONFIRMED', 'Payment Confirmed'),
@@ -82,6 +87,11 @@ class Order(models.Model):
     shipping_country = models.CharField(max_length=100)
     shipping_address = models.TextField()
 
+    payment_provider = models.CharField(
+        max_length=16,
+        choices=PROVIDER_CHOICES,
+        default='MANUAL',
+    )
     payment_channel = models.ForeignKey(
         PaymentChannel,
         related_name='orders',
@@ -91,6 +101,12 @@ class Order(models.Model):
     )
     payment_method_label = models.CharField(max_length=120, blank=True)
     payment_reference = models.CharField(max_length=180, blank=True)
+    paystack_reference = models.CharField(
+        max_length=120,
+        unique=True,
+        null=True,
+        blank=True,
+    )
 
     total_weight_grams = models.PositiveIntegerField(default=1000)
     subtotal_ngn = models.DecimalField(max_digits=12, decimal_places=2)
@@ -100,6 +116,7 @@ class Order(models.Model):
     status = models.CharField(
         max_length=30, choices=STATUS_CHOICES, default='PENDING_VERIFICATION'
     )
+    stock_deducted = models.BooleanField(default=False)
     staff_notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

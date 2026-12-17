@@ -27,6 +27,20 @@ import {
 } from "../../store/slices/cartSlice";
 import { useCurrency } from "../../hooks/useCurrency";
 
+declare global {
+  interface Window {
+    PaystackPop?: new () => {
+      resumeTransaction: (
+        accessCode: string,
+        callbacks?: {
+          onSuccess?: (transaction: { reference: string }) => void;
+          onCancel?: () => void;
+        },
+      ) => void;
+    };
+  }
+}
+
 interface ZoneCountry {
   name: string;
   iso: string;
@@ -72,6 +86,9 @@ const CartDrawer: React.FC = () => {
   const [destinationPickerOpen, setDestinationPickerOpen] = useState(false);
   const [destinationSearch, setDestinationSearch] = useState("");
 
+  const [paymentMode, setPaymentMode] = useState<"paystack" | "manual">(
+    "paystack",
+  );
   const [channels, setChannels] = useState<PaymentChannelOption[]>([]);
   const [selectedChannelId, setSelectedChannelId] = useState<string>("");
 
@@ -229,7 +246,66 @@ const CartDrawer: React.FC = () => {
     e.preventDefault();
     setSubmitting(true);
     setCheckoutError(null);
+
+    const cartItemsPayload = items.map((item) => ({
+      product_id: item.product.id,
+      quantity: item.quantity,
+      unit_price_ngn: item.unitPrice,
+      weight_grams: item.weightGrams,
+      selected_options: item.selectedOptionsLabel || "",
+    }));
+
     try {
+      if (paymentMode === "paystack") {
+        const initRes = await axiosClient.post<{
+          order_number: string;
+          reference: string;
+          access_code: string;
+          authorization_url: string;
+        }>("/orders/paystack/initialize/", {
+          customer_name: customerName.trim(),
+          customer_email: customerEmail.trim(),
+          customer_phone: customerPhone.trim(),
+          shipping_zone: selectedZoneId,
+          shipping_country: shippingCountry.trim(),
+          shipping_address: shippingAddress.trim(),
+          cart_items: cartItemsPayload,
+        });
+
+        const { access_code, reference, authorization_url } = initRes.data;
+
+        if (window.PaystackPop) {
+          const popup = new window.PaystackPop();
+          popup.resumeTransaction(access_code, {
+            onSuccess: async (tx) => {
+              try {
+                const verifyRes = await axiosClient.post<{
+                  order_number: string;
+                }>("/orders/paystack/verify/", {
+                  reference: tx.reference || reference,
+                });
+                setConfirmedOrderNumber(verifyRes.data.order_number);
+                dispatch(clearCart());
+                setStep("confirmed");
+              } catch (verifyErr) {
+                setCheckoutError(extractApiError(verifyErr));
+              } finally {
+                setSubmitting(false);
+              }
+            },
+            onCancel: () => {
+              setSubmitting(false);
+              setCheckoutError(
+                "Paystack checkout was closed before completion. You can retry or switch to Direct Transfer.",
+              );
+            },
+          });
+        } else {
+          window.location.href = authorization_url;
+        }
+        return;
+      }
+
       const payload = {
         customer_name: customerName.trim(),
         customer_email: customerEmail.trim(),
@@ -239,13 +315,7 @@ const CartDrawer: React.FC = () => {
         shipping_address: shippingAddress.trim(),
         payment_channel: selectedChannelId,
         payment_reference: paymentReference.trim(),
-        cart_items: items.map((item) => ({
-          product_id: item.product.id,
-          quantity: item.quantity,
-          unit_price_ngn: item.unitPrice,
-          weight_grams: item.weightGrams,
-          selected_options: item.selectedOptionsLabel || "",
-        })),
+        cart_items: cartItemsPayload,
       };
 
       const res = await axiosClient.post<{ order_number: string }>(
@@ -258,7 +328,9 @@ const CartDrawer: React.FC = () => {
     } catch (err) {
       setCheckoutError(extractApiError(err));
     } finally {
-      setSubmitting(false);
+      if (paymentMode !== "paystack") {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -592,7 +664,7 @@ const CartDrawer: React.FC = () => {
           </>
         )}
 
-        {/* STEP 2: DELIVERY ADDRESS & OWNER-CONFIGURED PAYMENT CHANNELS */}
+        {/* STEP 2: DELIVERY ADDRESS & PAYSTACK / MANUAL PAYMENT CHANNELS */}
         {step === "checkout" && (
           <form
             onSubmit={handlePlaceOrder}
@@ -679,68 +751,116 @@ const CartDrawer: React.FC = () => {
                 />
               </div>
 
-              {/* Dynamic Payment Channel Selector */}
-              {channels.length > 0 && (
-                <div className="border-t border-ink/10 pt-3">
-                  <label className="flex items-center gap-1.5 font-extrabold text-ink">
-                    <CreditCard className="h-4 w-4 text-moss" />
-                    Select Payment Channel
-                  </label>
+              {/* Payment Method Toggle: Paystack Instant vs Direct Transfer */}
+              <div className="border-t border-ink/10 pt-3">
+                <label className="flex items-center gap-1.5 font-extrabold text-ink">
+                  <CreditCard className="h-4 w-4 text-moss" />
+                  Payment Method
+                </label>
 
-                  <select
-                    value={selectedChannelId}
-                    onChange={(e) => setSelectedChannelId(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 font-bold text-ink"
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMode("paystack")}
+                    className={`rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                      paymentMode === "paystack"
+                        ? "border-moss bg-mint/50 text-moss-dark"
+                        : "border-ink/15 bg-white text-ink/75 hover:border-moss"
+                    }`}
                   >
-                    {channels.map((ch) => (
-                      <option key={ch.id} value={ch.id}>
-                        {ch.name}
-                      </option>
-                    ))}
-                  </select>
+                    <span className="block text-[12px] font-extrabold">
+                      Paystack Instant
+                    </span>
+                    <span className="block text-[10px] font-semibold opacity-80">
+                      Cards, Bank, USSD, Apple Pay
+                    </span>
+                  </button>
 
-                  {activeChannel && (
-                    <div className="mt-2.5 rounded-xl border border-moss/25 bg-mint/40 p-3.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="break-words text-[12px] font-semibold leading-relaxed text-ink">
-                          {activeChannel.instructions}
-                        </p>
-                        {activeChannel.account_number_or_handle && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleCopyAccount(
-                                activeChannel.account_number_or_handle,
-                              )
-                            }
-                            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-moss-dark shadow-2xs"
-                          >
-                            {copiedText ? (
-                              <Check className="h-3 w-3" />
-                            ) : (
-                              <Copy className="h-3 w-3" />
-                            )}
-                            {copiedText ? "Copied" : "Copy"}
-                          </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMode("manual")}
+                    className={`rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                      paymentMode === "manual"
+                        ? "border-moss bg-mint/50 text-moss-dark"
+                        : "border-ink/15 bg-white text-ink/75 hover:border-moss"
+                    }`}
+                  >
+                    <span className="block text-[12px] font-extrabold">
+                      Direct Transfer
+                    </span>
+                    <span className="block text-[10px] font-semibold opacity-80">
+                      NGN Bank, SWIFT, Remittance
+                    </span>
+                  </button>
+                </div>
+
+                {paymentMode === "paystack" ? (
+                  <div className="mt-2.5 rounded-xl border border-moss/25 bg-mint/35 p-3 text-[11px] font-semibold leading-relaxed text-ink/80">
+                    Pay securely with Visa, Mastercard, Verve, Bank Transfer, or
+                    Apple Pay. International cards (UK, US, EU, Canada) are
+                    automatically converted at checkout.
+                  </div>
+                ) : (
+                  <>
+                    {channels.length > 0 && (
+                      <div className="mt-2.5">
+                        <select
+                          value={selectedChannelId}
+                          onChange={(e) => setSelectedChannelId(e.target.value)}
+                          className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2.5 font-bold text-ink"
+                        >
+                          {channels.map((ch) => (
+                            <option key={ch.id} value={ch.id}>
+                              {ch.name}
+                            </option>
+                          ))}
+                        </select>
+
+                        {activeChannel && (
+                          <div className="mt-2 rounded-xl border border-moss/25 bg-mint/40 p-3.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="break-words text-[12px] font-semibold leading-relaxed text-ink">
+                                {activeChannel.instructions}
+                              </p>
+                              {activeChannel.account_number_or_handle && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleCopyAccount(
+                                      activeChannel.account_number_or_handle,
+                                    )
+                                  }
+                                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-moss-dark shadow-2xs"
+                                >
+                                  {copiedText ? (
+                                    <Check className="h-3 w-3" />
+                                  ) : (
+                                    <Copy className="h-3 w-3" />
+                                  )}
+                                  {copiedText ? "Copied" : "Copy"}
+                                </button>
+                              )}
+                            </div>
+                          </div>
                         )}
                       </div>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
 
-              <div>
-                <label className="block font-bold text-ink">
-                  Transfer Reference / MTCN / Sender Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={paymentReference}
-                  onChange={(e) => setPaymentReference(e.target.value)}
-                  placeholder="Paste transfer session ID, MTCN, or sender name"
-                  className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2"
-                />
+                    <div className="mt-3">
+                      <label className="block font-bold text-ink">
+                        Transfer Reference / MTCN / Sender Name
+                      </label>
+                      <input
+                        type="text"
+                        required={paymentMode === "manual"}
+                        value={paymentReference}
+                        onChange={(e) => setPaymentReference(e.target.value)}
+                        placeholder="Paste transfer session ID, MTCN, or sender name"
+                        className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2"
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -794,7 +914,9 @@ const CartDrawer: React.FC = () => {
                 className="flex w-full items-center justify-center gap-2 rounded-pill bg-coral py-3.5 text-caption font-extrabold text-white shadow-md hover:opacity-95 disabled:opacity-50"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                Submit Order &amp; Payment Reference
+                {paymentMode === "paystack"
+                  ? `Pay ₦${grandTotal.toLocaleString("en-NG")} Now with Paystack`
+                  : "Submit Order & Payment Reference"}
               </button>
             </div>
           </form>

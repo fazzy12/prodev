@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import Product
-from apps.catalog.permissions import IsStaffOrReadOnly
+from apps.catalog.permissions import IsStaffOrReadOnly, IsOwnerOnly
 from .models import Order, OrderItem, PaymentChannel, ShippingZone
 from .serializers import (
     OrderSerializer,
@@ -51,7 +51,11 @@ def _finalize_paid_order(order: Order, paystack_ref: str) -> Order:
 
 class ShippingZoneViewSet(viewsets.ModelViewSet):
     serializer_class = ShippingZoneSerializer
-    permission_classes = [IsStaffOrReadOnly]
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            return [permissions.AllowAny()]
+        return [IsOwnerOnly()]
 
     def get_queryset(self):
         qs = ShippingZone.objects.all()
@@ -62,7 +66,11 @@ class ShippingZoneViewSet(viewsets.ModelViewSet):
 
 class PaymentChannelViewSet(viewsets.ModelViewSet):
     serializer_class = PaymentChannelSerializer
-    permission_classes = [IsStaffOrReadOnly]
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            return [permissions.AllowAny()]
+        return [IsOwnerOnly()]
 
     def get_queryset(self):
         qs = PaymentChannel.objects.all()

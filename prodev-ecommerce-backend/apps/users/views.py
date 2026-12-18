@@ -1,3 +1,6 @@
+from .serializers import StaffMemberSerializer
+from apps.catalog.permissions import IsOwnerOnly
+from rest_framework import viewsets
 from django.contrib.auth import get_user_model
 from rest_framework import generics
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -35,3 +38,15 @@ class MeView(APIView):
             'is_staff': is_staff_member,
             'is_superuser': bool(user.is_superuser or getattr(user, 'is_admin', False)),
         })
+
+class StaffMemberViewSet(viewsets.ModelViewSet):
+    serializer_class = StaffMemberSerializer
+    permission_classes = [IsOwnerOnly]
+
+    def get_queryset(self):
+        return User.objects.filter(is_staff=True).order_by('-is_superuser', '-date_joined')
+
+    def perform_destroy(self, instance):
+        if instance.is_superuser:
+            return
+        instance.delete()

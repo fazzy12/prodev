@@ -103,12 +103,25 @@ interface PaymentChannelRecord {
   order: number;
 }
 
+interface StaffMemberRecord {
+  id: string | number;
+  username: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  is_staff: boolean;
+  is_superuser: boolean;
+  is_active: boolean;
+  date_joined: string;
+}
+
 type NavSection =
   | "home"
   | "upload"
   | "inventory"
   | "marketing"
   | "orders"
+  | "team"
   | "settings";
 
 const StaffDashboardPage: React.FC = () => {
@@ -118,6 +131,7 @@ const StaffDashboardPage: React.FC = () => {
 
   const { user, token } = useAppSelector((state) => state.auth);
   const categories = useAppSelector((state) => state.categories.items);
+  const isOwner = Boolean(user?.is_superuser);
 
   // Navigation & Sidebar State
   const [activeNav, setActiveNav] = useState<NavSection>("upload");
@@ -138,6 +152,27 @@ const StaffDashboardPage: React.FC = () => {
   >([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Store Overview Range Filter
+  const [overviewRange, setOverviewRange] = useState<"month" | "all">("all");
+
+  // Orders Search, Current vs Old toggle & Status Tabs
+  const [orderSearchQuery, setOrderSearchQuery] = useState("");
+  const [orderViewGroup, setOrderViewGroup] = useState<"current" | "old">(
+    "current",
+  );
+  const [orderStatusTab, setOrderStatusTab] = useState<string>("ALL");
+
+  // Staff Team Management State (Owner Only)
+  const [staffMembers, setStaffMembers] = useState<StaffMemberRecord[]>([]);
+  const [newStaff, setNewStaff] = useState({
+    username: "",
+    email: "",
+    first_name: "",
+    last_name: "",
+    password: "",
+  });
+  const [creatingStaff, setCreatingStaff] = useState(false);
 
   // Quick Add Category State (inline inside Category dropdown)
   const [addingCategory, setAddingCategory] = useState(false);
@@ -294,6 +329,16 @@ const StaffDashboardPage: React.FC = () => {
     }
   };
 
+  const loadStaffMembers = async () => {
+    if (!isOwner) return;
+    try {
+      const res = await axiosClient.get("/auth/staff/");
+      setStaffMembers(res.data.results || res.data || []);
+    } catch {
+      // Handled cleanly if restricted
+    }
+  };
+
   useEffect(() => {
     if (token) {
       loadAllCmsData();
@@ -301,10 +346,70 @@ const StaffDashboardPage: React.FC = () => {
   }, [token]);
 
   useEffect(() => {
+    if (token && isOwner) {
+      loadStaffMembers();
+    }
+  }, [token, isOwner]);
+
+  useEffect(() => {
     if (!formData.category && categories.length > 0 && !editingProduct) {
       setFormData((prev) => ({ ...prev, category: categories[0].id }));
     }
   }, [categories, formData.category, editingProduct]);
+
+  const handleCreateStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingStaff(true);
+    try {
+      await axiosClient.post("/auth/staff/", {
+        username: newStaff.username.trim(),
+        email: newStaff.email.trim(),
+        first_name: newStaff.first_name.trim(),
+        last_name: newStaff.last_name.trim(),
+        password: newStaff.password,
+      });
+      setNewStaff({
+        username: "",
+        email: "",
+        first_name: "",
+        last_name: "",
+        password: "",
+      });
+      await loadStaffMembers();
+      showToast("New staff member added!");
+    } catch (err) {
+      showToast(extractApiError(err));
+    } finally {
+      setCreatingStaff(false);
+    }
+  };
+
+  const handleToggleStaffActive = async (member: StaffMemberRecord) => {
+    if (member.is_superuser) return;
+    try {
+      await axiosClient.patch(`/auth/staff/${member.id}/`, {
+        is_active: !member.is_active,
+      });
+      await loadStaffMembers();
+      showToast(
+        member.is_active ? "Staff access paused." : "Staff access restored.",
+      );
+    } catch (err) {
+      showToast(extractApiError(err));
+    }
+  };
+
+  const handleDeleteStaff = async (member: StaffMemberRecord) => {
+    if (member.is_superuser) return;
+    if (!window.confirm(`Remove staff account "${member.username}"?`)) return;
+    try {
+      await axiosClient.delete(`/auth/staff/${member.id}/`);
+      setStaffMembers((prev) => prev.filter((m) => m.id !== member.id));
+      showToast("Staff account removed.");
+    } catch (err) {
+      showToast(extractApiError(err));
+    }
+  };
 
   const handleCreateCategory = async () => {
     const trimmed = newCategoryName.trim();
@@ -418,6 +523,281 @@ const StaffDashboardPage: React.FC = () => {
     () => orders.filter((o) => o.status === "PENDING_VERIFICATION").length,
     [orders],
   );
+
+  const isOldOrder = (status: string) =>
+    status === "DELIVERED" || status === "CANCELLED";
+
+  const currentOrdersList = useMemo(
+    () => orders.filter((o) => !isOldOrder(o.status)),
+    [orders],
+  );
+
+  const oldOrdersList = useMemo(
+    () => orders.filter((o) => isOldOrder(o.status)),
+    [orders],
+  );
+
+  const activeOrderPool =
+    orderViewGroup === "current" ? currentOrdersList : oldOrdersList;
+
+  const filteredOrders = useMemo(() => {
+    const q = orderSearchQuery.trim().toLowerCase();
+    return activeOrderPool.filter((ord) => {
+      const matchesStatus =
+        orderStatusTab === "ALL" || ord.status === orderStatusTab;
+      if (!matchesStatus) return false;
+      if (!q) return true;
+      return (
+        ord.order_number?.toLowerCase().includes(q) ||
+        ord.id?.toLowerCase().includes(q) ||
+        ord.payment_reference?.toLowerCase().includes(q) ||
+        ord.customer_name?.toLowerCase().includes(q) ||
+        ord.customer_email?.toLowerCase().includes(q) ||
+        ord.customer_phone?.toLowerCase().includes(q) ||
+        ord.shipping_country?.toLowerCase().includes(q)
+      );
+    });
+  }, [activeOrderPool, orderStatusTab, orderSearchQuery]);
+
+  const orderStatusTabs =
+    orderViewGroup === "current"
+      ? [
+          { key: "ALL", label: "All Current", count: currentOrdersList.length },
+          {
+            key: "PENDING_VERIFICATION",
+            label: "Pending Payment",
+            count: currentOrdersList.filter(
+              (o) => o.status === "PENDING_VERIFICATION",
+            ).length,
+          },
+          {
+            key: "CONFIRMED",
+            label: "Confirmed",
+            count: currentOrdersList.filter((o) => o.status === "CONFIRMED")
+              .length,
+          },
+          {
+            key: "PROCESSING",
+            label: "In Production",
+            count: currentOrdersList.filter((o) => o.status === "PROCESSING")
+              .length,
+          },
+          {
+            key: "DISPATCHED",
+            label: "Dispatched",
+            count: currentOrdersList.filter((o) => o.status === "DISPATCHED")
+              .length,
+          },
+        ]
+      : [
+          { key: "ALL", label: "All Old Orders", count: oldOrdersList.length },
+          {
+            key: "DELIVERED",
+            label: "Delivered",
+            count: oldOrdersList.filter((o) => o.status === "DELIVERED").length,
+          },
+          {
+            key: "CANCELLED",
+            label: "Cancelled",
+            count: oldOrdersList.filter((o) => o.status === "CANCELLED").length,
+          },
+        ];
+
+  const formatOrderDate = (iso: string) => {
+    if (!iso) return "—";
+    try {
+      return new Date(iso).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch {
+      return iso;
+    }
+  };
+
+  // Store Overview Analytics & Business Snapshot (derived live from orders & products)
+  const overviewStats = useMemo(() => {
+    const now = new Date();
+    const scopedOrders =
+      overviewRange === "month"
+        ? orders.filter((o) => {
+            const d = new Date(o.created_at);
+            return (
+              d.getMonth() === now.getMonth() &&
+              d.getFullYear() === now.getFullYear()
+            );
+          })
+        : orders;
+
+    const paidStatuses = new Set([
+      "CONFIRMED",
+      "PROCESSING",
+      "DISPATCHED",
+      "DELIVERED",
+    ]);
+
+    const confirmedOrders = scopedOrders.filter((o) =>
+      paidStatuses.has(o.status),
+    );
+    const pendingOrders = scopedOrders.filter(
+      (o) => o.status === "PENDING_VERIFICATION",
+    );
+
+    const confirmedRevenue = confirmedOrders.reduce(
+      (sum, o) => sum + Number(o.total_ngn || 0),
+      0,
+    );
+    const hairSubtotal = confirmedOrders.reduce(
+      (sum, o) => sum + Number(o.subtotal_ngn || 0),
+      0,
+    );
+    const shippingRevenue = confirmedOrders.reduce(
+      (sum, o) => sum + Number(o.shipping_fee_ngn || 0),
+      0,
+    );
+    const pendingValue = pendingOrders.reduce(
+      (sum, o) => sum + Number(o.total_ngn || 0),
+      0,
+    );
+    const aov =
+      confirmedOrders.length > 0
+        ? Math.round(confirmedRevenue / confirmedOrders.length)
+        : 0;
+
+    // Order pipeline counts
+    const pipeline = [
+      {
+        key: "PENDING_VERIFICATION",
+        label: "Pending Payment",
+        group: "current" as const,
+        count: scopedOrders.filter((o) => o.status === "PENDING_VERIFICATION")
+          .length,
+        tone: "bg-coral/15 text-coral",
+      },
+      {
+        key: "CONFIRMED",
+        label: "Confirmed",
+        group: "current" as const,
+        count: scopedOrders.filter((o) => o.status === "CONFIRMED").length,
+        tone: "bg-mint text-moss-dark",
+      },
+      {
+        key: "PROCESSING",
+        label: "In Production",
+        group: "current" as const,
+        count: scopedOrders.filter((o) => o.status === "PROCESSING").length,
+        tone: "bg-sun/30 text-ink",
+      },
+      {
+        key: "DISPATCHED",
+        label: "Dispatched",
+        group: "current" as const,
+        count: scopedOrders.filter((o) => o.status === "DISPATCHED").length,
+        tone: "bg-moss/15 text-moss-dark",
+      },
+      {
+        key: "DELIVERED",
+        label: "Delivered",
+        group: "old" as const,
+        count: scopedOrders.filter((o) => o.status === "DELIVERED").length,
+        tone: "bg-ink/10 text-ink",
+      },
+    ];
+
+    // Top-selling hair units (from non-cancelled orders)
+    const productMap: Record<
+      string,
+      { name: string; qty: number; revenue: number }
+    > = {};
+    scopedOrders
+      .filter((o) => o.status !== "CANCELLED")
+      .forEach((o) => {
+        (o.items || []).forEach((it) => {
+          const key = it.product_name || "Hair Unit";
+          if (!productMap[key]) {
+            productMap[key] = { name: key, qty: 0, revenue: 0 };
+          }
+          productMap[key].qty += Number(it.quantity || 1);
+          productMap[key].revenue +=
+            Number(it.unit_price_ngn || 0) * Number(it.quantity || 1);
+        });
+      });
+    const topProducts = Object.values(productMap)
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 5);
+
+    // Top delivery destinations
+    const destMap: Record<
+      string,
+      { label: string; count: number; total: number }
+    > = {};
+    scopedOrders
+      .filter((o) => o.status !== "CANCELLED")
+      .forEach((o) => {
+        const label = o.shipping_country || o.shipping_zone_label || "Unknown";
+        if (!destMap[label]) {
+          destMap[label] = { label, count: 0, total: 0 };
+        }
+        destMap[label].count += 1;
+        destMap[label].total += Number(o.total_ngn || 0);
+      });
+    const topDestinations = Object.values(destMap)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+    const maxDestCount = Math.max(1, ...topDestinations.map((d) => d.count));
+
+    // Payment channels split
+    const payMap: Record<
+      string,
+      { label: string; count: number; total: number }
+    > = {};
+    scopedOrders
+      .filter((o) => o.status !== "CANCELLED")
+      .forEach((o) => {
+        const label = o.payment_method_label || "Unspecified";
+        if (!payMap[label]) {
+          payMap[label] = { label, count: 0, total: 0 };
+        }
+        payMap[label].count += 1;
+        payMap[label].total += Number(o.total_ngn || 0);
+      });
+    const paymentBreakdown = Object.values(payMap).sort(
+      (a, b) => b.total - a.total,
+    );
+
+    const recentOrders = [...scopedOrders]
+      .sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+      )
+      .slice(0, 5);
+
+    const inventoryValue = products.reduce(
+      (sum, p) => sum + Number(p.price || 0) * Number(p.stock_quantity || 0),
+      0,
+    );
+
+    return {
+      totalOrders: scopedOrders.length,
+      confirmedCount: confirmedOrders.length,
+      pendingCount: pendingOrders.length,
+      confirmedRevenue,
+      hairSubtotal,
+      shippingRevenue,
+      pendingValue,
+      aov,
+      pipeline,
+      topProducts,
+      topDestinations,
+      maxDestCount,
+      paymentBreakdown,
+      recentOrders,
+      inventoryValue,
+    };
+  }, [orders, products, overviewRange]);
 
   const computedStartingPrice = useMemo(() => {
     const baseGroup = optionGroups.find(
@@ -797,26 +1177,13 @@ const StaffDashboardPage: React.FC = () => {
     inventory: "Product Catalog",
     marketing: "Storefront & Marketing",
     orders: "Orders & Transfer Verification",
+    team: "Team & Staff Access",
     settings: "Shipping & Payment Settings",
   };
 
   const SidebarContent = () => (
     <div className="flex h-full flex-col justify-between bg-[#F6F5F0] px-4 py-6">
       <div>
-        {/* Brand Logo Header */}
-        {/* <div className="mb-8 flex items-center gap-3 px-2">
-          <div>
-            <BrandLogo
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-xs"
-              variant="mark"
-            />
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-moss">
-              Nature's CMS Studio
-            </p>
-          </div>
-        </div> */}
         {/* Brand Logo Header */}
         <div className="mb-8 px-2">
           <BrandLogo variant="full" />
@@ -1001,21 +1368,42 @@ const StaffDashboardPage: React.FC = () => {
         <p className="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-ink/45">
           Store Control
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            setActiveNav("settings");
-            setMobileMenuOpen(false);
-          }}
-          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-bold transition-colors ${
-            activeNav === "settings"
-              ? "bg-white text-ink shadow-2xs"
-              : "text-ink/70 hover:bg-white/60 hover:text-ink"
-          }`}
-        >
-          <Settings className="h-4 w-4 text-moss" />
-          Shipping &amp; Payments
-        </button>
+
+        {isOwner && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveNav("team");
+                setMobileMenuOpen(false);
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-bold transition-colors ${
+                activeNav === "team"
+                  ? "bg-white text-ink shadow-2xs"
+                  : "text-ink/70 hover:bg-white/60 hover:text-ink"
+              }`}
+            >
+              <Sparkles className="h-4 w-4 text-moss" />
+              Team &amp; Staff Access
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveNav("settings");
+                setMobileMenuOpen(false);
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-bold transition-colors ${
+                activeNav === "settings"
+                  ? "bg-white text-ink shadow-2xs"
+                  : "text-ink/70 hover:bg-white/60 hover:text-ink"
+              }`}
+            >
+              <Settings className="h-4 w-4 text-moss" />
+              Shipping &amp; Payments
+            </button>
+          </>
+        )}
 
         <button
           type="button"
@@ -1087,12 +1475,22 @@ const StaffDashboardPage: React.FC = () => {
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink/45" />
                 <input
                   type="text"
-                  value={searchQuery}
+                  value={
+                    activeNav === "orders" ? orderSearchQuery : searchQuery
+                  }
                   onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    if (activeNav !== "inventory") setActiveNav("inventory");
+                    if (activeNav === "orders") {
+                      setOrderSearchQuery(e.target.value);
+                    } else {
+                      setSearchQuery(e.target.value);
+                      if (activeNav !== "inventory") setActiveNav("inventory");
+                    }
                   }}
-                  placeholder="Search wigs & bundles..."
+                  placeholder={
+                    activeNav === "orders"
+                      ? "Search order #, ref, name..."
+                      : "Search wigs & bundles..."
+                  }
                   className="w-56 rounded-xl border border-ink/10 bg-[#F6F5F0] py-1.5 pl-8 pr-10 text-[12px] text-ink placeholder:text-ink/45 focus:border-moss focus:bg-white focus:outline-none"
                 />
                 <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-ink/45">
@@ -1117,7 +1515,7 @@ const StaffDashboardPage: React.FC = () => {
                     <p className="text-[12px] font-extrabold leading-none text-ink">
                       {user.username || "Owner"}{" "}
                       <span className="ml-1 rounded bg-mint px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-moss-dark">
-                        {user.is_superuser ? "Owner" : "Staff"}
+                        {isOwner ? "Owner" : "Staff"}
                       </span>
                     </p>
                     <p className="mt-0.5 text-[10px] text-ink/55">
@@ -1905,33 +2303,64 @@ const StaffDashboardPage: React.FC = () => {
                     Welcome back, {user?.username || "Owner"}
                   </h1>
                   <p className="mt-1 text-caption text-ink/60">
-                    Quick snapshot of Nature&apos;s Wig Shop inventory, orders,
-                    and campaigns.
+                    Quick snapshot of Nature&apos;s Wig Shop revenue, orders,
+                    top units, and destinations.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetProductForm();
-                    setActiveNav("upload");
-                  }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-caption font-extrabold text-white"
-                >
-                  <Plus className="h-4 w-4" />
-                  Upload Hair Unit
-                </button>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="inline-flex rounded-xl border border-ink/10 bg-[#F6F5F0] p-1">
+                    <button
+                      type="button"
+                      onClick={() => setOverviewRange("month")}
+                      className={`rounded-lg px-3 py-1.5 text-[12px] font-bold transition-colors ${
+                        overviewRange === "month"
+                          ? "bg-white text-ink shadow-2xs"
+                          : "text-ink/60 hover:text-ink"
+                      }`}
+                    >
+                      This Month
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOverviewRange("all")}
+                      className={`rounded-lg px-3 py-1.5 text-[12px] font-bold transition-colors ${
+                        overviewRange === "all"
+                          ? "bg-white text-ink shadow-2xs"
+                          : "text-ink/60 hover:text-ink"
+                      }`}
+                    >
+                      All Time
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetProductForm();
+                      setActiveNav("upload");
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-caption font-extrabold text-white"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Upload Hair Unit
+                  </button>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {/* Row 1: 4 Primary Business KPI Cards */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="rounded-2xl border border-ink/10 bg-[#F6F5F0]/60 p-5">
                   <p className="text-[11px] font-extrabold uppercase tracking-wider text-ink/50">
-                    Active Hair Units
+                    Confirmed Revenue
                   </p>
-                  <p className="mt-2 text-3xl font-extrabold text-ink">
-                    {products.length}
+                  <p className="mt-2 text-2xl font-extrabold text-moss-dark">
+                    ₦{overviewStats.confirmedRevenue.toLocaleString("en-NG")}
                   </p>
-                  <p className="mt-1 text-[12px] text-moss">
-                    Across {categories.length} collections
+                  <p className="mt-1 text-[11px] text-ink/60">
+                    Hair: ₦{overviewStats.hairSubtotal.toLocaleString("en-NG")}{" "}
+                    · Ship: ₦
+                    {overviewStats.shippingRevenue.toLocaleString("en-NG")}
                   </p>
                 </div>
 
@@ -1939,24 +2368,216 @@ const StaffDashboardPage: React.FC = () => {
                   <p className="text-[11px] font-extrabold uppercase tracking-wider text-ink/50">
                     Pending Transfer Checks
                   </p>
-                  <p className="mt-2 text-3xl font-extrabold text-coral">
-                    {pendingOrdersCount}
+                  <p className="mt-2 text-2xl font-extrabold text-coral">
+                    {overviewStats.pendingCount}
                   </p>
-                  <p className="mt-1 text-[12px] text-ink/60">
-                    {orders.length} total customer order(s)
+                  <p className="mt-1 text-[11px] text-ink/60">
+                    ₦{overviewStats.pendingValue.toLocaleString("en-NG")}{" "}
+                    awaiting confirmation
                   </p>
                 </div>
 
                 <div className="rounded-2xl border border-ink/10 bg-[#F6F5F0]/60 p-5">
                   <p className="text-[11px] font-extrabold uppercase tracking-wider text-ink/50">
-                    Low Stock Alerts
+                    Orders &amp; Avg. Value
                   </p>
-                  <p className="mt-2 text-3xl font-extrabold text-moss">
-                    {lowStockProducts.length}
+                  <p className="mt-2 text-2xl font-extrabold text-ink">
+                    {overviewStats.totalOrders}
                   </p>
-                  <p className="mt-1 text-[12px] text-ink/60">
-                    Units with ≤ 3 left in stock
+                  <p className="mt-1 text-[11px] text-moss">
+                    AOV: ₦{overviewStats.aov.toLocaleString("en-NG")} (
+                    {overviewStats.confirmedCount} paid)
                   </p>
+                </div>
+
+                <div className="rounded-2xl border border-ink/10 bg-[#F6F5F0]/60 p-5">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-ink/50">
+                    Active Hair Units
+                  </p>
+                  <p className="mt-2 text-2xl font-extrabold text-ink">
+                    {products.length}
+                  </p>
+                  <p className="mt-1 text-[11px] text-ink/60">
+                    {lowStockProducts.length} low stock · ₦
+                    {overviewStats.inventoryValue.toLocaleString("en-NG")} on
+                    hand
+                  </p>
+                </div>
+              </div>
+
+              {/* Row 2: Clickable Order Pipeline Strip */}
+              <div className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-ink/10 bg-white p-3.5">
+                <span className="mr-1 text-[11px] font-extrabold uppercase tracking-wider text-ink/45">
+                  Order Pipeline:
+                </span>
+                {overviewStats.pipeline.map((stage) => (
+                  <button
+                    key={stage.key}
+                    type="button"
+                    onClick={() => {
+                      setOrderViewGroup(stage.group);
+                      setOrderStatusTab(stage.key);
+                      setActiveNav("orders");
+                    }}
+                    className={`inline-flex items-center gap-2 rounded-pill px-3.5 py-1.5 text-[12px] font-bold transition-opacity hover:opacity-85 ${stage.tone}`}
+                  >
+                    <span>{stage.label}</span>
+                    <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-extrabold text-ink">
+                      {stage.count}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Row 3: Recent Orders + Top-Selling Hair Units */}
+              <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <div className="rounded-2xl border border-ink/10 bg-white p-5">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h2 className="text-[15px] font-extrabold text-ink">
+                      Recent Orders
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setActiveNav("orders")}
+                      className="text-[12px] font-bold text-moss hover:text-moss-dark"
+                    >
+                      View all →
+                    </button>
+                  </div>
+                  {overviewStats.recentOrders.length === 0 ? (
+                    <p className="py-6 text-center text-caption text-ink/55">
+                      No orders in this period yet.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-ink/10">
+                      {overviewStats.recentOrders.map((ord) => (
+                        <div
+                          key={ord.id}
+                          className="flex items-center justify-between gap-3 py-3 text-caption"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-ink">
+                              {ord.order_number} · {ord.customer_name}
+                            </p>
+                            <p className="truncate text-[11px] text-ink/55">
+                              {formatOrderDate(ord.created_at)} ·{" "}
+                              {ord.shipping_country}
+                            </p>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <p className="font-extrabold text-ink">
+                              ₦{Number(ord.total_ngn).toLocaleString("en-NG")}
+                            </p>
+                            <span className="text-[10px] font-bold text-moss">
+                              {ord.status.replace("_", " ")}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-ink/10 bg-white p-5">
+                  <h2 className="mb-3 text-[15px] font-extrabold text-ink">
+                    Top-Selling Hair Units
+                  </h2>
+                  {overviewStats.topProducts.length === 0 ? (
+                    <p className="py-6 text-center text-caption text-ink/55">
+                      Sales rankings appear as orders come in.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-ink/10">
+                      {overviewStats.topProducts.map((item) => (
+                        <div
+                          key={item.name}
+                          className="flex items-center justify-between gap-3 py-3 text-caption"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-ink">
+                              {item.name}
+                            </p>
+                            <p className="text-[11px] text-ink/55">
+                              {item.qty} unit{item.qty === 1 ? "" : "s"} ordered
+                            </p>
+                          </div>
+                          <span className="shrink-0 font-extrabold text-moss-dark">
+                            ₦{item.revenue.toLocaleString("en-NG")}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Row 4: Top Destinations + Payment Channels Split */}
+              <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <div className="rounded-2xl border border-ink/10 bg-white p-5">
+                  <h2 className="mb-3 text-[15px] font-extrabold text-ink">
+                    Top Delivery Destinations
+                  </h2>
+                  {overviewStats.topDestinations.length === 0 ? (
+                    <p className="py-6 text-center text-caption text-ink/55">
+                      No shipping destinations recorded yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {overviewStats.topDestinations.map((dest) => {
+                        const pct = Math.round(
+                          (dest.count / overviewStats.maxDestCount) * 100,
+                        );
+                        return (
+                          <div key={dest.label} className="text-caption">
+                            <div className="mb-1 flex justify-between font-bold text-ink">
+                              <span>{dest.label}</span>
+                              <span className="text-moss">
+                                {dest.count} order
+                                {dest.count === 1 ? "" : "s"} · ₦
+                                {dest.total.toLocaleString("en-NG")}
+                              </span>
+                            </div>
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-[#F6F5F0]">
+                              <div
+                                className="h-full rounded-full bg-moss"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-ink/10 bg-white p-5">
+                  <h2 className="mb-3 text-[15px] font-extrabold text-ink">
+                    Payment Channels Breakdown
+                  </h2>
+                  {overviewStats.paymentBreakdown.length === 0 ? (
+                    <p className="py-6 text-center text-caption text-ink/55">
+                      No payment channel activity yet.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-ink/10">
+                      {overviewStats.paymentBreakdown.map((ch) => (
+                        <div
+                          key={ch.label}
+                          className="flex items-center justify-between gap-3 py-3 text-caption"
+                        >
+                          <div>
+                            <p className="font-bold text-ink">{ch.label}</p>
+                            <p className="text-[11px] text-ink/55">
+                              {ch.count} order{ch.count === 1 ? "" : "s"}
+                            </p>
+                          </div>
+                          <span className="font-extrabold text-ink">
+                            ₦{ch.total.toLocaleString("en-NG")}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -2208,14 +2829,14 @@ const StaffDashboardPage: React.FC = () => {
           {/* WORKSPACE VIEW 5: LIVE ORDERS & TRANSFER VERIFICATION */}
           {activeNav === "orders" && (
             <div className="flex-1 p-6 sm:p-8">
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h1 className="text-2xl font-extrabold tracking-tight text-ink">
                     Orders &amp; Transfer Verification
                   </h1>
                   <p className="mt-1 text-caption text-ink/60">
-                    Verify incoming bank transfers and remittances, then update
-                    dispatch progress.
+                    Search by Order ID, payment ref, or customer name. Active
+                    orders stay separate from delivered/cancelled orders.
                   </p>
                 </div>
                 <button
@@ -2227,20 +2848,119 @@ const StaffDashboardPage: React.FC = () => {
                 </button>
               </div>
 
-              {orders.length === 0 ? (
+              {/* Current vs Old Orders Switcher + Inline Search Input */}
+              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="inline-flex rounded-xl border border-ink/10 bg-[#F6F5F0] p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrderViewGroup("current");
+                      setOrderStatusTab("ALL");
+                    }}
+                    className={`rounded-lg px-4 py-2 text-caption font-extrabold transition-colors ${
+                      orderViewGroup === "current"
+                        ? "bg-white text-moss-dark shadow-2xs"
+                        : "text-ink/60 hover:text-ink"
+                    }`}
+                  >
+                    Current Orders ({currentOrdersList.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrderViewGroup("old");
+                      setOrderStatusTab("ALL");
+                    }}
+                    className={`rounded-lg px-4 py-2 text-caption font-extrabold transition-colors ${
+                      orderViewGroup === "old"
+                        ? "bg-white text-ink shadow-2xs"
+                        : "text-ink/60 hover:text-ink"
+                    }`}
+                  >
+                    Old / Completed ({oldOrdersList.length})
+                  </button>
+                </div>
+
+                <div className="relative w-full sm:w-80">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/45" />
+                  <input
+                    type="text"
+                    value={orderSearchQuery}
+                    onChange={(e) => setOrderSearchQuery(e.target.value)}
+                    placeholder="Search Order #, ref, customer name, email..."
+                    className="w-full rounded-xl border border-ink/15 bg-white py-2 pl-9 pr-8 text-caption font-medium text-ink placeholder:text-ink/45 focus:border-moss focus:outline-none"
+                  />
+                  {orderSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setOrderSearchQuery("")}
+                      aria-label="Clear order search"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink/45 hover:text-coral"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Status Filter Tabs */}
+              <div className="mb-5 flex flex-wrap items-center gap-2">
+                {orderStatusTabs.map((tab) => {
+                  const active = orderStatusTab === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setOrderStatusTab(tab.key)}
+                      className={`inline-flex items-center gap-1.5 rounded-pill px-3.5 py-1.5 text-[12px] font-bold transition-colors ${
+                        active
+                          ? "bg-moss text-white shadow-2xs"
+                          : "border border-ink/10 bg-[#F6F5F0]/70 text-ink/70 hover:border-moss hover:text-ink"
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                          active
+                            ? "bg-white/20 text-white"
+                            : "bg-white text-ink/70"
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {filteredOrders.length === 0 ? (
                 <div className="rounded-2xl border border-ink/10 bg-[#F6F5F0]/50 p-12 text-center">
-                  <p className="font-bold text-ink">No customer orders yet.</p>
-                  <p className="mt-1 text-caption text-ink/60">
-                    Orders placed from the shopping bag will appear here
-                    immediately.
+                  <p className="font-bold text-ink">
+                    {orderSearchQuery || orderStatusTab !== "ALL"
+                      ? "No orders match your current search or status tab."
+                      : orderViewGroup === "current"
+                        ? "No active current orders right now."
+                        : "No delivered or cancelled orders yet."}
                   </p>
+                  {(orderSearchQuery || orderStatusTab !== "ALL") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOrderSearchQuery("");
+                        setOrderStatusTab("ALL");
+                      }}
+                      className="mt-3 rounded-xl bg-moss px-4 py-2 text-caption font-bold text-white"
+                    >
+                      Reset Filters
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="overflow-x-auto rounded-2xl border border-ink/10 bg-white">
                   <table className="w-full text-left text-caption">
                     <thead className="border-b border-ink/10 bg-[#F6F5F0] text-[11px] font-extrabold uppercase tracking-wider text-ink/60">
                       <tr>
-                        <th className="px-4 py-3">Order</th>
+                        <th className="px-4 py-3">Order &amp; Date</th>
                         <th className="px-4 py-3">
                           Customer &amp; Destination
                         </th>
@@ -2251,10 +2971,13 @@ const StaffDashboardPage: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-ink/10">
-                      {orders.map((ord) => (
+                      {filteredOrders.map((ord) => (
                         <tr key={ord.id} className="hover:bg-[#F6F5F0]/40">
                           <td className="px-4 py-3.5 font-extrabold text-moss">
                             {ord.order_number}
+                            <span className="mt-0.5 block text-[11px] font-semibold text-ink/70">
+                              {formatOrderDate(ord.created_at)}
+                            </span>
                             <span className="block text-[10px] font-semibold text-ink/50">
                               {(ord.total_weight_grams / 1000).toFixed(2)} kg
                             </span>
@@ -2337,8 +3060,153 @@ const StaffDashboardPage: React.FC = () => {
             </div>
           )}
 
-          {/* WORKSPACE VIEW 6: OWNER-EDITABLE SHIPPING ZONES & PAYMENT CHANNELS */}
-          {activeNav === "settings" && (
+          {/* WORKSPACE VIEW 6: TEAM & STAFF ACCESS (OWNER ONLY) */}
+          {activeNav === "team" && isOwner && (
+            <div className="flex-1 p-6 sm:p-8">
+              <div className="mb-6">
+                <h1 className="text-2xl font-extrabold tracking-tight text-ink">
+                  Team &amp; Staff Access
+                </h1>
+                <p className="mt-1 text-caption text-ink/60">
+                  Create staff logins for order fulfillment &amp; product
+                  uploads. Staff cannot change payment accounts, shipping rates,
+                  or team access.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                {/* Add New Staff Form */}
+                <form
+                  onSubmit={handleCreateStaff}
+                  className="space-y-3 rounded-2xl border border-ink/10 bg-[#F6F5F0]/50 p-5 lg:col-span-5"
+                >
+                  <h2 className="text-[15px] font-extrabold text-ink">
+                    + Add New Staff Member
+                  </h2>
+                  <div className="grid grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      required
+                      value={newStaff.first_name}
+                      onChange={(e) =>
+                        setNewStaff((s) => ({
+                          ...s,
+                          first_name: e.target.value,
+                        }))
+                      }
+                      placeholder="First name"
+                      className="rounded-xl border border-ink/15 bg-white px-3 py-2 text-caption"
+                    />
+                    <input
+                      type="text"
+                      value={newStaff.last_name}
+                      onChange={(e) =>
+                        setNewStaff((s) => ({
+                          ...s,
+                          last_name: e.target.value,
+                        }))
+                      }
+                      placeholder="Last name"
+                      className="rounded-xl border border-ink/15 bg-white px-3 py-2 text-caption"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    value={newStaff.username}
+                    onChange={(e) =>
+                      setNewStaff((s) => ({ ...s, username: e.target.value }))
+                    }
+                    placeholder="Username (e.g. ada_staff)"
+                    className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 text-caption"
+                  />
+                  <input
+                    type="email"
+                    required
+                    value={newStaff.email}
+                    onChange={(e) =>
+                      setNewStaff((s) => ({ ...s, email: e.target.value }))
+                    }
+                    placeholder="Staff email address"
+                    className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 text-caption"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={newStaff.password}
+                    onChange={(e) =>
+                      setNewStaff((s) => ({ ...s, password: e.target.value }))
+                    }
+                    placeholder="Temporary password (min 6 chars)"
+                    className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 text-caption"
+                  />
+                  <button
+                    type="submit"
+                    disabled={creatingStaff}
+                    className="w-full rounded-xl bg-moss py-2.5 text-caption font-extrabold text-white hover:bg-moss-dark disabled:opacity-50"
+                  >
+                    {creatingStaff ? "Creating..." : "Create Staff Account"}
+                  </button>
+                </form>
+
+                {/* Current Team List */}
+                <div className="rounded-2xl border border-ink/10 bg-white p-5 lg:col-span-7">
+                  <h2 className="mb-3 text-[15px] font-extrabold text-ink">
+                    Active Team ({staffMembers.length})
+                  </h2>
+                  <div className="divide-y divide-ink/10">
+                    {staffMembers.map((member) => (
+                      <div
+                        key={member.id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3 text-caption"
+                      >
+                        <div>
+                          <p className="font-bold text-ink">
+                            {member.first_name || member.username}{" "}
+                            <span className="ml-1 rounded bg-mint px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-moss-dark">
+                              {member.is_superuser ? "Owner" : "Staff"}
+                            </span>
+                            {!member.is_active && (
+                              <span className="ml-1 rounded bg-coral/15 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-coral">
+                                Paused
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] text-ink/60">
+                            @{member.username} · {member.email}
+                          </p>
+                        </div>
+
+                        {!member.is_superuser && (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStaffActive(member)}
+                              className="rounded-lg border border-ink/15 px-2.5 py-1 text-[11px] font-bold text-ink hover:bg-cream"
+                            >
+                              {member.is_active ? "Pause" : "Restore"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteStaff(member)}
+                              className="rounded-lg border border-ink/15 p-1.5 text-ink/60 hover:bg-coral/15 hover:text-coral"
+                              aria-label="Remove staff"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* WORKSPACE VIEW 7: OWNER-EDITABLE SHIPPING ZONES & PAYMENT CHANNELS */}
+          {activeNav === "settings" && isOwner && (
             <div className="flex-1 p-6 sm:p-8">
               <div className="mb-6">
                 <h1 className="text-2xl font-extrabold tracking-tight text-ink">

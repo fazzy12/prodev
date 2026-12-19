@@ -4,30 +4,34 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
-from .models import Category, Product
+from .models import Category, HeroSlide, Product, PromoBanner
 
 User = get_user_model()
 
 
 class CatalogAPITests(APITestCase):
     def setUp(self):
-        # 1. Create regular and admin users
+        # 1. Create regular and admin/staff users
         self.regular_user = User.objects.create_user(
             email="customer@example.com",
             username="customer",
             password="strongpassword123",
             is_admin=False,
+            is_staff=False,
         )
         self.admin_user = User.objects.create_user(
             email="admin@example.com",
             username="adminuser",
             password="strongpassword123",
             is_admin=True,
+            is_staff=True,
         )
 
         # 2. Generate JWT access tokens
-        self.regular_token = str(RefreshToken.for_user(self.regular_user).access_token)
-        self.admin_token = str(RefreshToken.for_user(self.admin_user).access_token)
+        self.regular_token = str(RefreshToken.for_user(
+            self.regular_user).access_token)
+        self.admin_token = str(RefreshToken.for_user(
+            self.admin_user).access_token)
 
         # 3. Create categories
         self.electronics = Category.objects.create(
@@ -120,7 +124,17 @@ class CatalogAPITests(APITestCase):
             "price": "35.00",
             "stock_quantity": 15,
         }
-        response = self.client.post(self.product_list_url, payload, format="json")
+        response = self.client.post(
+            self.product_list_url, payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_unauthenticated_user_cannot_delete_product(self):
+        """
+        Verify unauthenticated DELETE requests are rejected with 401 Unauthorized.
+        """
+        detail_url = reverse(
+            "product-detail", kwargs={"slug": self.product_mid.slug})
+        response = self.client.delete(detail_url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_regular_user_gets_403_when_creating_product(self):
@@ -135,12 +149,13 @@ class CatalogAPITests(APITestCase):
             "price": "35.00",
             "stock_quantity": 15,
         }
-        response = self.client.post(self.product_list_url, payload, format="json")
+        response = self.client.post(
+            self.product_list_url, payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_admin_user_with_jwt_gets_201_created(self):
         """
-        Verify authenticated admin users can create a product and receive 201 Created.
+        Verify authenticated admin/staff users can create a product and receive 201 Created.
         """
         self.authenticate(self.admin_token)
         payload = {
@@ -151,7 +166,8 @@ class CatalogAPITests(APITestCase):
             "stock_quantity": 12,
             "is_active": True,
         }
-        response = self.client.post(self.product_list_url, payload, format="json")
+        response = self.client.post(
+            self.product_list_url, payload, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["name"], "Noise Cancelling Headphones")
@@ -159,7 +175,61 @@ class CatalogAPITests(APITestCase):
         self.assertEqual(Product.objects.count(), 4)
 
     # ------------------------------------------------------------------
-    # 3. Query Optimization Test (N+1 Prevention)
+    # 3. CMS Marketing Endpoints (Promos & Hero Slides)
+    # ------------------------------------------------------------------
+
+    def test_staff_can_manage_promos_and_hero_slides(self):
+        """
+        Verify staff JWT can create and delete promos and hero slides,
+        and public GET returns 200 OK.
+        """
+        self.assertEqual(self.client.get(
+            "/api/catalog/promos/").status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get(
+            "/api/catalog/hero-slides/").status_code, status.HTTP_200_OK)
+
+        self.authenticate(self.admin_token)
+
+        promo_res = self.client.post(
+            "/api/catalog/promos/",
+            {"text": "Worldwide DHL Express Shipping",
+                "cta": "Shop Now", "is_active": True},
+            format="json",
+        )
+        self.assertEqual(promo_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(PromoBanner.objects.count(), 1)
+        self.assertEqual(
+            self.client.delete(
+                f"/api/catalog/promos/{promo_res.data['id']}/").status_code,
+            status.HTTP_204_NO_CONTENT,
+        )
+
+        hero_res = self.client.post(
+            "/api/catalog/hero-slides/",
+            {
+                "tab_label": "Wig Ada",
+                "eyebrow": "NATURE'S WIG SHOP · 100% RAW VIRGIN HAIR",
+                "line1": "Luxury Hair",
+                "line2": "Worn",
+                "accent": "Naturally",
+                "cta_text": "Shop Collection",
+                "category_slug": "",
+                "image_url": "https://example.com/hero.jpg",
+                "is_active": True,
+            },
+            format="json",
+        )
+        self.assertEqual(hero_res.status_code,
+                         status.HTTP_201_CREATED, hero_res.data)
+        self.assertEqual(HeroSlide.objects.count(), 1)
+        self.assertEqual(
+            self.client.delete(
+                f"/api/catalog/hero-slides/{hero_res.data['id']}/").status_code,
+            status.HTTP_204_NO_CONTENT,
+        )
+
+    # ------------------------------------------------------------------
+    # 4. Query Optimization Test (N+1 Prevention)
     # ------------------------------------------------------------------
 
     def test_product_list_query_count_remains_constant(self):

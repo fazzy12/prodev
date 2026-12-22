@@ -95,6 +95,27 @@ class OrderViewSet(
             return [permissions.AllowAny()]
         return [IsStaffOrReadOnly()]
 
+    @action(
+        detail=False,
+        methods=['get'],
+        url_path='my-orders',
+        permission_classes=[permissions.IsAuthenticated],
+    )
+    def my_orders(self, request):
+        """Return orders belonging to the currently logged-in customer (matched by email)."""
+        user_email = (request.user.email or '').strip()
+        if not user_email:
+            return Response([])
+
+        qs = (
+            Order.objects.filter(customer_email__iexact=user_email)
+            .prefetch_related('items')
+            .order_by('-created_at')
+        )
+        serializer = self.get_serializer(qs, many=True)
+        return Response(serializer.data)
+
+
 
 class PaystackInitializeView(APIView):
     permission_classes = [permissions.AllowAny]
@@ -345,24 +366,3 @@ class PaystackWebhookView(APIView):
                     _finalize_paid_order(order, reference)
 
         return Response({'received': True}, status=status.HTTP_200_OK)
-
-
-@action(
-    detail=False,
-    methods=['get'],
-    url_path='my-orders',
-    permission_classes=[permissions.IsAuthenticated],
-)
-def my_orders(self, request):
-     """Return orders belonging to the currently logged-in customer (matched by email)."""
-      user_email = (request.user.email or '').strip()
-       if not user_email:
-            return Response([])
-
-        qs = (
-            Order.objects.filter(customer_email__iexact=user_email)
-            .prefetch_related('items')
-            .order_by('-created_at')
-        )
-        serializer = self.get_serializer(qs, many=True)
-        return Response(serializer.data)

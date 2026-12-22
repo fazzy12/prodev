@@ -177,7 +177,7 @@ const Footer: React.FC = () => {
                   href="tel:+2348005896677"
                   className="mt-1 block text-lg font-extrabold text-moss hover:text-moss-dark"
                 >
-                  +234 800 589 6677
+                  +234 (0) 812 767 5287
                 </a>
               </div>
 

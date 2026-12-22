@@ -14,6 +14,7 @@ import {
 import axiosClient from "../../api/axiosClient";
 import { useAppDispatch, useAppSelector } from "../../store";
 import { resetFilters, setFilters } from "../../store/slices/productsSlice";
+import { logoutStaff } from "../../store/slices/authSlice";
 import {
   fetchLiveExchangeRates,
   getAllWorldCountries,
@@ -72,6 +73,7 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
 
   const categories = useAppSelector((state) => state.categories.items);
   const filters = useAppSelector((state) => state.products.filters);
+  const user = useAppSelector((state) => state.auth.user);
   const bagCount = useAppSelector((state) =>
     state.cart.items.reduce((sum, item) => sum + item.quantity, 0),
   );
@@ -93,7 +95,10 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
   const [currencySearch, setCurrencySearch] = useState("");
   const [countryMenuOpen, setCountryMenuOpen] = useState(false);
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+
   const utilityRef = useRef<HTMLDivElement | null>(null);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     dispatch(fetchLiveExchangeRates());
@@ -111,6 +116,12 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
       ) {
         setCountryMenuOpen(false);
         setCurrencyMenuOpen(false);
+      }
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(e.target as Node)
+      ) {
+        setAccountMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -345,7 +356,7 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
             <span className="pl-3.5">
               Need Help? Stylist Line:{" "}
               <strong className="font-semibold text-ink">
-                +234 (0) 800 589 6677
+                +234 (0) 812 767 5287
               </strong>
             </span>
           </div>
@@ -443,16 +454,10 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
             <Link
               to="/"
               onClick={handleBrandReset}
-              className="inline-flex flex-col leading-none"
+              aria-label="Nature's Wig Shop Home"
+              className="inline-flex items-center"
             >
-              <Link
-                to="/"
-                onClick={handleBrandReset}
-                aria-label="Nature's Wig Shop Home"
-                className="inline-flex items-center"
-              >
-                <BrandLogo variant="auto" />
-              </Link>
+              <BrandLogo variant="auto" />
             </Link>
           </div>
 
@@ -515,7 +520,7 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
             </button>
           </nav>
 
-          {/* RIGHT: Search Input + User Icon + Cart/Bag Icon */}
+          {/* RIGHT: Search Input + Account Dropdown + Cart/Bag Icon */}
           <div className="flex flex-1 items-center justify-end gap-3 sm:flex-initial lg:col-span-3">
             <div className="relative w-full sm:w-56 xl:w-64">
               <input
@@ -540,13 +545,84 @@ const Navbar: React.FC<NavbarProps> = ({ onOpenMobileFilters }) => {
               )}
             </div>
 
-            <Link
-              to="/staff/login"
-              aria-label="Staff & Owner Portal"
-              className="inline-flex rounded-full p-2 text-ink transition-colors hover:bg-mint hover:text-moss-dark"
-            >
-              <User className="h-5 w-5 stroke-[1.75]" />
-            </Link>
+            {/* Account Dropdown */}
+            <div ref={accountMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((o) => !o)}
+                aria-label="Account menu"
+                className="inline-flex rounded-full p-2 text-ink transition-colors hover:bg-mint hover:text-moss-dark"
+              >
+                <User className="h-5 w-5 stroke-[1.75]" />
+              </button>
+
+              {accountMenuOpen && (
+                <div className="absolute right-0 top-full z-40 mt-2 w-56 overflow-hidden rounded-xl border border-ink/15 bg-white py-1.5 shadow-lg">
+                  {user && !user.is_staff ? (
+                    <>
+                      <div className="border-b border-ink/10 px-4 py-2.5">
+                        <p className="truncate text-[13px] font-bold text-ink">
+                          {user.username}
+                        </p>
+                        <p className="truncate text-[11px] text-ink/55">
+                          {user.email}
+                        </p>
+                      </div>
+                      <Link
+                        to="/account"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="block px-4 py-2 text-[13px] font-semibold text-ink hover:bg-cream hover:text-moss"
+                      >
+                        My Orders &amp; Account
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          dispatch(logoutStaff());
+                          setAccountMenuOpen(false);
+                          navigate("/");
+                        }}
+                        className="block w-full border-t border-ink/10 px-4 py-2 text-left text-[13px] font-semibold text-coral hover:bg-coral/10"
+                      >
+                        Sign Out
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="border-b border-ink/10 px-4 py-2.5">
+                        <p className="text-[12px] font-bold text-ink">
+                          Welcome to Nature&apos;s Wig Shop
+                        </p>
+                        <p className="text-[11px] text-ink/55">
+                          Track orders or manage your account
+                        </p>
+                      </div>
+                      <Link
+                        to="/login"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="block px-4 py-2 text-[13px] font-bold text-moss hover:bg-cream"
+                      >
+                        Sign In
+                      </Link>
+                      <Link
+                        to="/signup"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="block px-4 py-2 text-[13px] font-semibold text-ink hover:bg-cream hover:text-moss"
+                      >
+                        Create Account
+                      </Link>
+                      <Link
+                        to="/track-order"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="block border-t border-ink/10 px-4 py-2 text-[13px] font-semibold text-ink hover:bg-cream hover:text-moss"
+                      >
+                        Track an Order
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
 
             <button
               type="button"

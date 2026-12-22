@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Lock, Loader2, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Loader2, ShieldAlert } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../store";
 import { loginStaff } from "../store/slices/authSlice";
 import BrandLogo from "../components/common/BrandLogo";

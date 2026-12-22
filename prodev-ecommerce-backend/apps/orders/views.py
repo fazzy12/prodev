@@ -13,6 +13,7 @@ from django.views.decorators.csrf import csrf_exempt
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.decorators import action
 
 from apps.catalog.models import Product
 from apps.catalog.permissions import IsStaffOrReadOnly, IsOwnerOnly
@@ -344,3 +345,24 @@ class PaystackWebhookView(APIView):
                     _finalize_paid_order(order, reference)
 
         return Response({'received': True}, status=status.HTTP_200_OK)
+
+
+@action(
+    detail=False,
+    methods=['get'],
+    url_path='my-orders',
+    permission_classes=[permissions.IsAuthenticated],
+)
+def my_orders(self, request):
+     """Return orders belonging to the currently logged-in customer (matched by email)."""
+      user_email = (request.user.email or '').strip()
+       if not user_email:
+            return Response([])
+
+        qs = (
+            Order.objects.filter(customer_email__iexact=user_email)
+            .prefetch_related('items')
+            .order_by('-created_at')
+        )
+        serializer = self.get_serializer(qs, many=True)
+        return Response(serializer.data)

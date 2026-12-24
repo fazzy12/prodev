@@ -88,7 +88,7 @@ DATABASES = {
             f"{config('DB_NAME', default='ecommerce_db')}"
         ),
         conn_max_age=600,
-        ssl_require=not DEBUG,
+        ssl_require=config('DB_SSL_REQUIRE', default=not DEBUG, cast=bool),
     )
 }
 

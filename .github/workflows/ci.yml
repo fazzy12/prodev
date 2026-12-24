@@ -31,6 +31,7 @@ jobs:
 
     env:
       DEBUG: "False"
+      DB_SSL_REQUIRE: "False"
       SECRET_KEY: "ci-test-secret-key-not-for-production"
       ALLOWED_HOSTS: "localhost,127.0.0.1"
       PAYSTACK_SECRET_KEY: "sk_test_ci_mock"

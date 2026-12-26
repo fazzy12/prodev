@@ -5,7 +5,7 @@ const axiosClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 30000
+  timeout: 30000,
 });
 
 axiosClient.interceptors.request.use((config) => {
@@ -15,6 +15,34 @@ axiosClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+axiosClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status;
+    const code = error.response?.data?.code;
+    const originalRequest = error.config as typeof error.config & {
+      _retry?: boolean;
+    };
+
+    if (
+      status === 401 &&
+      code === 'token_not_valid' &&
+      originalRequest &&
+      !originalRequest._retry
+    ) {
+      originalRequest._retry = true;
+      localStorage.removeItem('nature_shop_access_token');
+      localStorage.removeItem('nature_shop_refresh_token');
+      if (originalRequest.headers) {
+        delete originalRequest.headers.Authorization;
+      }
+      return axiosClient(originalRequest);
+    }
+
+    return Promise.reject(error);
+  },
+);
 
 export function extractApiError(error: unknown): string {
   if (axios.isAxiosError(error)) {

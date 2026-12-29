@@ -10,21 +10,25 @@ SECRET_KEY = config('SECRET_KEY')
 
 DEBUG = config('DEBUG', default=False, cast=bool)
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in config('ALLOWED_HOSTS', default='127.0.0.1,localhost,.onrender.com').split(',')
-    if host.strip()
-]
+ALLOWED_HOSTS = config(
+    "ALLOWED_HOSTS",
+    default="localhost,127.0.0.1,prodev-ecommerce-backend.onrender.com",
+).split(",")
 
 RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
 if RENDER_EXTERNAL_HOSTNAME:
     ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 
-CSRF_TRUSTED_ORIGINS = [
-    'https://*.onrender.com',
-    'https://*.vercel.app',
-    'https://*.netlify.app',
-]
+CSRF_TRUSTED_ORIGINS = config(
+    "CSRF_TRUSTED_ORIGINS",
+    default=(
+        "http://localhost:5173,"
+        "http://127.0.0.1:5173,"
+        "https://prodev-chi.vercel.app,"
+        "https://natureswigshop.com,"
+        "https://www.natureswigshop.com"
+    ),
+).split(",")
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -133,14 +137,16 @@ SPECTACULAR_SETTINGS = {
     },
 }
 
-CORS_ALLOWED_ORIGINS = [
-    origin.strip()
-    for origin in config(
-        'CORS_ALLOWED_ORIGINS',
-        default='http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000',
-    ).split(',')
-    if origin.strip()
-]
+CORS_ALLOWED_ORIGINS = config(
+    "CORS_ALLOWED_ORIGINS",
+    default=(
+        "http://localhost:5173,"
+        "http://127.0.0.1:5173,"
+        "https://prodev-chi.vercel.app,"
+        "https://natureswigshop.com,"
+        "https://www.natureswigshop.com"
+    ),
+).split(",")
 
 CORS_ALLOWED_ORIGIN_REGEXES = [
     r"^https://.*\.vercel\.app$",

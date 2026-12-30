@@ -12,7 +12,7 @@ DEBUG = config('DEBUG', default=False, cast=bool)
 
 ALLOWED_HOSTS = config(
     "ALLOWED_HOSTS",
-    default="localhost,127.0.0.1,prodev-ecommerce-backend.onrender.com",
+    default="localhost,127.0.0.1,prodev-ecommerce-backend.onrender.com,api.natureswigshop.com",
 ).split(",")
 
 RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
